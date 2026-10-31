@@ -7,6 +7,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include "pico/stdlib.h"
 #include "pirate.h"
 #include "command_struct.h"       // File system related
@@ -42,6 +43,92 @@ static void read27eprom(uint32_t ictype, uint32_t page, uint8_t mode);
 static void read27epromid(int pins);
 
 static bool up_eprom_find_type(const char* name, uint32_t* out_ictype);
+static void up_eprom_print_types(void);
+
+enum up_eprom_family {
+  UP_EPROM_FAMILY_27XX,     // standard JEDEC 27xx(x) pinout
+  UP_EPROM_FAMILY_23XX,     // mask ROM, factory programmed CS polarity
+};
+
+// programming algorithm used by write27eprom()
+enum up_eprom_pgm_algo {
+  UP_EPROM_PGM_NONE,        // programming not supported
+  UP_EPROM_PGM_PIN,         // dedicated /PGM pin
+  UP_EPROM_PGM_PIN_OVER,    // dedicated /PGM pin + 3x overprogram pulse
+  UP_EPROM_PGM_CE,          // no /PGM pin, program pulse on /CE
+  UP_EPROM_PGM_OE_VPP,      // no /PGM pin, no Vpp pin, Vpp on /OE
+};
+
+// indexed by UP_EPROM_xxx, keep in the same order as the defines in eprom.h
+struct epromconfig
+{
+  uint8_t ictype;
+  uint8_t family;           // enum up_eprom_family
+  uint8_t pgm_algo;         // enum up_eprom_pgm_algo
+  uint32_t kbit;
+  uint32_t page;
+  uint32_t pgm_write;
+  uint32_t pgm_read;
+  uint32_t cs_active;       // 23xx: CS pins high when selected
+  uint32_t cs_inactive;     // 23xx: CS pins high when deselected
+  uint8_t pins;
+  uint8_t vcc;
+  uint8_t gnd;
+  uint8_t vpp;
+};
+
+#define F27 UP_EPROM_FAMILY_27XX
+#define F23 UP_EPROM_FAMILY_23XX
+#define CS1 UP_23XX_CS1
+#define CS2 UP_23XX_CS2
+
+static const struct epromconfig upeeprom[]={
+  // ictype        family algorithm             kbit  page  pgm_write      pgm_read                     cs_active cs_inactive pins vcc gnd vpp
+  {UP_EPROM_2764,   F27, UP_EPROM_PGM_PIN_OVER,   64,    0, UP_27XX_PGM28, UP_27XX_PGM28|UP_27XX_VPP28, 0,        0,          28, 28, 14, 1},    // tested SGS thomson M2764AF1
+  {UP_EPROM_27128,  F27, UP_EPROM_PGM_PIN,       128,    0, UP_27XX_PGM28, UP_27XX_PGM28|UP_27XX_VPP28, 0,        0,          28, 28, 14, 1},    // tested National NMC27C128BQ-200
+  {UP_EPROM_27256,  F27, UP_EPROM_PGM_CE,        256,    0, 0            , 0                          , 0,        0,          28, 28, 14, 1},    // tested National NMC27C256Q-200
+  {UP_EPROM_27512,  F27, UP_EPROM_PGM_OE_VPP,    512,    0, 0            , 0                          , 0,        0,          28, 28, 14, 22},   // tested AMD AM27512-200DC
+  {UP_EPROM_27010,  F27, UP_EPROM_PGM_PIN,      1024,    0, UP_27XX_PGM32, UP_27XX_PGM32|UP_27XX_VPP32, 0,        0,          32, 32, 16, 1},    // tested TI TMS 27C010A-10 
+  {UP_EPROM_27020,  F27, UP_EPROM_PGM_PIN,      2048, 1024, UP_27XX_PGM32, UP_27XX_PGM32|UP_27XX_VPP32, 0,        0,          32, 32, 16, 1},    // tested AMD AM27C020-90DC
+  {UP_EPROM_27040,  F27, UP_EPROM_PGM_NONE,     4096, 1024, 0            , 0                          , 0,        0,          32, 32, 16, 1},    // not tested/in partsbin
+  {UP_EPROM_27080,  F27, UP_EPROM_PGM_NONE,     8192, 1024, 0            , 0                          , 0,        0,          32, 32, 16, 1},    // not tested/in partsbin
+  {UP_EPROM_2332LL, F23, UP_EPROM_PGM_NONE,       32,    0, 0            , 0                          , 0,        CS1|CS2,    24, 24, 12, 1},    // tested commodore 901227-01
+  {UP_EPROM_2332LH, F23, UP_EPROM_PGM_NONE,       32,    0, 0            , 0                          , CS1,      CS2,        24, 24, 12, 1},    // tested onerom
+  {UP_EPROM_2332HL, F23, UP_EPROM_PGM_NONE,       32,    0, 0            , 0                          , CS2,      CS1,        24, 24, 12, 1},    // tested onerom
+  {UP_EPROM_2332HH, F23, UP_EPROM_PGM_NONE,       32,    0, 0            , 0                          , CS1|CS2,  0,          24, 24, 12, 1},    // tested onerom
+  {UP_EPROM_2364L,  F23, UP_EPROM_PGM_NONE,       64,    0, 0            , 0                          , 0,        CS1,        24, 24, 12, 1},    // tested commodore 901225-01
+  {UP_EPROM_2364H,  F23, UP_EPROM_PGM_NONE,       64,    0, 0            , 0                          , CS1,      0,          24, 24, 12, 1},    // tested onerom
+};
+
+#undef F27
+#undef F23
+#undef CS1
+#undef CS2
+
+_Static_assert(count_of(upeeprom) == UP_EPROM_2364H + 1, "upeeprom[] must have one row per UP_EPROM_xxx define, in order");
+
+typedef struct {
+  const char* name;
+  uint32_t ictype;
+} up_eprom_alias_t;
+
+// names accepted by -t (case-insensitive)
+static const up_eprom_alias_t up_eprom_aliases[] = {
+  {"2764",   UP_EPROM_2764},  {"27C64",  UP_EPROM_2764},
+  {"27128",  UP_EPROM_27128}, {"27C128", UP_EPROM_27128},
+  {"27256",  UP_EPROM_27256}, {"27C256", UP_EPROM_27256},
+  {"27512",  UP_EPROM_27512}, {"27C512", UP_EPROM_27512},
+  {"27010",  UP_EPROM_27010}, {"27C010", UP_EPROM_27010},
+  {"27020",  UP_EPROM_27020}, {"27C020", UP_EPROM_27020},
+  {"27040",  UP_EPROM_27040}, {"27C040", UP_EPROM_27040},
+  {"27080",  UP_EPROM_27080}, {"27C080", UP_EPROM_27080},
+  {"2332LL", UP_EPROM_2332LL},
+  {"2332LH", UP_EPROM_2332LH},
+  {"2332HL", UP_EPROM_2332HL},
+  {"2332HH", UP_EPROM_2332HH},
+  {"2364L",  UP_EPROM_2364L}, 
+  {"2364H",  UP_EPROM_2364H},
+};
 
 enum uptest_actions_enum {
     UP_EPROM_READ,
@@ -92,9 +179,11 @@ const bp_command_def_t up_eprom_def = {
 
 void up_eprom_handler(struct command_result* res)
 {
-    uint32_t action, value, ictype;
+    uint32_t action, value, ictype=0;
     uint32_t pins, page, pulse;
+    uint8_t mode;
     char type[16];
+    bool has_type;
 
     if (bp_cmd_help_check(&up_eprom_def, res->help_flag)) {
         return;
@@ -115,19 +204,20 @@ void up_eprom_handler(struct command_result* res)
     if(bp_cmd_find_flag(&up_eprom_def, 'd')) up_debug=true;
       else up_debug=false;
 
-    if(action!=UP_EPROM_READID && !bp_cmd_get_string(&up_eprom_def, 't', type, 10))
+    // -t is optional for readid, required for everything else
+    has_type=bp_cmd_get_string(&up_eprom_def, 't', type, 10);
+    if(action!=UP_EPROM_READID && !has_type)
     {
       printf("Use -t to specify EPROM type\r\n");
+      up_eprom_print_types();
       system_config.error = 1;
       return;
     }       
     
-    if(action!=UP_EPROM_READID && !up_eprom_find_type(type, &ictype))
+    if(has_type && !up_eprom_find_type(type, &ictype))
     {
       printf("EPROM type unknown\r\n");
-      printf(" available are: 2764, 27128, 27256, 27512, 27010, 27020, 27040, 27080\r\n");
-      printf("              27c64, 27c128, 27c256, 27c512, 27c010, 27c020, 27c040, 27c080\r\n");
-      printf("              2332ll, 2332lh, 2332hl, 2332hh, 2364l, 2364h (l=/CSx, h=CSx)\r\n");
+      up_eprom_print_types();
       system_config.error = 1;
       return;
     }
@@ -149,47 +239,40 @@ void up_eprom_handler(struct command_result* res)
     else
     {
       page=0;
+      pins=0;         // read27epromid() rejects this
     }
 
     switch(action)
     {
       case UP_EPROM_READ:
-        if((ictype>=UP_EPROM_2764)&&(ictype<=UP_EPROM_27080))
-          read27eprom(ictype, page, EPROM_READ);
-        else if((ictype>=UP_EPROM_2332LL)&&(ictype<=UP_EPROM_2364H))
-          read23eprom(ictype, EPROM_READ);
-        break;
       case UP_EPROM_BLANK:
-        if((ictype>=UP_EPROM_2764)&&(ictype<=UP_EPROM_27080))
-          read27eprom(ictype, page, EPROM_BLANK);
-        else if((ictype>=UP_EPROM_2332LL)&&(ictype<=UP_EPROM_2364H))
-          read23eprom(ictype, EPROM_BLANK);
-        break;
       case UP_EPROM_VERIFY:
-        if((ictype>=UP_EPROM_2764)&&(ictype<=UP_EPROM_27080))
-          read27eprom(ictype, page, EPROM_VERIFY);
-        else if((ictype>=UP_EPROM_2332LL)&&(ictype<=UP_EPROM_2364H))
-          read23eprom(ictype, EPROM_VERIFY);
-        break;  
+        if(action==UP_EPROM_READ) mode=EPROM_READ;
+        else if(action==UP_EPROM_BLANK) mode=EPROM_BLANK;
+        else mode=EPROM_VERIFY;
+
+        if(upeeprom[ictype].family==UP_EPROM_FAMILY_27XX)
+          read27eprom(ictype, page, mode);
+        else
+          read23eprom(ictype, mode);
+        break;
       case UP_EPROM_READID:
-        if((ictype>=UP_EPROM_2764)&&(ictype<=UP_EPROM_27080))
-          read27epromid(pins);
-        else if((ictype>=UP_EPROM_2332LL)&&(ictype<=UP_EPROM_2364H))
+        if(has_type && upeeprom[ictype].family!=UP_EPROM_FAMILY_27XX)
         {
           printf("Not supported!!\r\n");
           system_config.error=1;
           return;
         }
+        read27epromid(pins);
         break;  
       case UP_EPROM_WRITE:
-        if((ictype>=UP_EPROM_2764)&&(ictype<=UP_EPROM_27080))
-          write27eprom(ictype, page, pulse);
-        else if((ictype>=UP_EPROM_2764)&&(ictype<=UP_EPROM_27080))
+        if(upeeprom[ictype].pgm_algo==UP_EPROM_PGM_NONE)
         {
           printf("Not supported!!\r\n");
           system_config.error=1;
           return;
         }
+        write27eprom(ictype, page, pulse);
         break;  
       default: //should never get here, should throw help
         printf("No action defined (test, vtest, dram, logic, buffer, eprom)\r\n");
@@ -362,42 +445,12 @@ static void read27epromid(int numpins)
 }
 
 
-struct epromconfig
-{
-  uint8_t ictype;
-  uint32_t kbit;
-  uint32_t page;
-  uint32_t pgm_write;
-  uint32_t pgm_read;
-  uint8_t pins;
-  uint8_t vcc;
-  uint8_t gnd;
-  uint8_t vpp;
-};
-
-static const struct epromconfig upeeprom[]={
-  {UP_EPROM_2764,    64,    0, UP_27XX_PGM28, UP_27XX_PGM28|UP_27XX_VPP28, 28, 28, 14, 1},    // tested SGS thomson M2764AF1
-  {UP_EPROM_27128,  128,    0, UP_27XX_PGM28, UP_27XX_PGM28|UP_27XX_VPP28, 28, 28, 14, 1},    // tested National NMC27C128BQ-200
-  {UP_EPROM_27256,  256,    0, 0            , 0                          , 28, 28, 14, 1},    // tested National NMC27C256Q-200
-  {UP_EPROM_27512,  512,    0, 0            , 0                          , 28, 28, 14, 22},   // tested AMD AM27512-200DC
-  {UP_EPROM_27010, 1024,    0, UP_27XX_PGM32, UP_27XX_PGM32|UP_27XX_VPP32, 32, 32, 16, 1},    // tested TI TMS 27C010A-10 
-  {UP_EPROM_27020, 2048, 1024, UP_27XX_PGM32, UP_27XX_PGM32|UP_27XX_VPP32, 32, 32, 16, 1},    // tested AMD AM27C020-90DC
-  {UP_EPROM_27040, 4096, 1024, 0            , 0                          , 32, 32, 16, 1},    // not tested/in partsbin
-  {UP_EPROM_27080, 8192, 1024, 0            , 0                          , 32, 32, 16, 1},    // not tested/in partsbin
-  {UP_EPROM_2332LL,  32,    0, 0            , 0                          , 24, 24, 12, 1},    // tested commodore 901227-01
-  {UP_EPROM_2332LH,  32,    0, 0            , 0                          , 24, 24, 12, 1},    // tested onerom
-  {UP_EPROM_2332HL,  32,    0, 0            , 0                          , 24, 24, 12, 1},    // tested onerom
-  {UP_EPROM_2332HH,  32,    0, 0            , 0                          , 24, 24, 12, 1},    // tested onerom
-  {UP_EPROM_2364L,   64,    0, 0            , 0                          , 24, 24, 12, 1},    // tested commodore 901225-01
-  {UP_EPROM_2364H,   64,    0, 0            , 0                          , 24, 24, 12, 1},    // tested onerom
-
-};
-
 // write buffer to eprom
 static void write27eprom(uint32_t ictype, uint32_t page, int pulse)
 {
   int i,j,retry, kbit;
   uint32_t epromaddress, dutin, dutout, pgm;
+  uint8_t algo;
   char c;
   
 
@@ -408,60 +461,19 @@ static void write27eprom(uint32_t ictype, uint32_t page, int pulse)
     return;
   }
 
+  algo=upeeprom[ictype].pgm_algo;
+  if(algo==UP_EPROM_PGM_NONE)
+  {
+    printf("Programming not supported for this EPROM\r\n");
+    system_config.error = 1;
+    return;
+  }
+
   kbit=upeeprom[ictype].kbit;
   page*=upeeprom[ictype].page;
   pgm=upeeprom[ictype].pgm_write;
   up_icprint(upeeprom[ictype].pins, upeeprom[ictype].vcc, upeeprom[ictype].gnd, upeeprom[ictype].vpp);
   
-  
-  #if 0
-  switch(ictype)
-  {
-    case UP_EPROM_2764:   kbit=64;                      // not tested
-                          page=0;
-                          pgm=UP_27XX_PGM28;
-                          icprint(28, 28, 14, 1);
-                          break;
-    case UP_EPROM_27128:  kbit=128;                     // not in partsbin
-                          page=0;
-                          pgm=UP_27XX_PGM28;
-                          icprint(28, 28, 14, 1);
-                          break;
-    case UP_EPROM_27256:  kbit=256;                     // not tested
-                          page=0;
-                          pgm=0;
-                          icprint(28, 28, 14, 1);
-                          break;
-    case UP_EPROM_27512:  kbit=512;                     // not tested
-                          page=0;
-                          pgm=0;
-                          icprint(28, 28, 14, 1);
-                          break;
-    case UP_EPROM_27010:  kbit=1024;                    // not tested
-                          page=0;
-                          pgm=UP_27XX_PGM32;
-                          icprint(32, 32, 16, 1);
-                          break;
-    case UP_EPROM_27020:  kbit=2048;                    // not tested
-                          page*=1024;
-                          pgm=UP_27XX_PGM32;
-                          icprint(32, 32, 16, 1);
-                          break;
-    case UP_EPROM_27040:  kbit=4096;                    // not tested
-                          page*=1024;
-                          pgm=0;
-                          icprint(32, 32, 16, 1);
-                          break;
-    case UP_EPROM_27080:  kbit=8192;                    // not tested, not in partsbin
-                          page*=1024;
-                          pgm=0;
-                          icprint(32, 32, 16, 1);
-                          break;
-    default:              printf("unknown EPROM\r\n");
-                          system_config.error = 1;
-                          return;
-  }
-  #endif
   // warning for big eproms
   if(kbit>1024)
   {
@@ -508,8 +520,9 @@ static void write27eprom(uint32_t ictype, uint32_t page, int pulse)
       
       dutin|=lut_27xx_dat[up_buffer[(epromaddress&0x1FFFF)]];
       
-      // no /PGM pin, no Vpp
-      if(ictype==UP_EPROM_27512)
+      switch(algo)
+      {
+      case UP_EPROM_PGM_OE_VPP:     // no /PGM pin, no Vpp
       {
         for(retry=UP_EPROM_RETRIES; retry>0; retry--)
         {
@@ -526,10 +539,10 @@ static void write27eprom(uint32_t ictype, uint32_t page, int pulse)
           
           if(dutout==(dutin                      )) break;
         }
+        break;
       }
 
-      // no /PGM pin
-      if(ictype==UP_EPROM_27256)
+      case UP_EPROM_PGM_CE:         // no /PGM pin
       {
         for(retry=UP_EPROM_RETRIES; retry>0; retry--)
         {
@@ -543,10 +556,10 @@ static void write27eprom(uint32_t ictype, uint32_t page, int pulse)
           
           if(dutout==(dutin|UP_27XX_CE       |pgm)) break;
         }
+        break;
       }
       
-      // /PGM pin
-      if((ictype==UP_EPROM_27128)||(ictype==UP_EPROM_27010)||(ictype==UP_EPROM_27020))
+      case UP_EPROM_PGM_PIN:        // /PGM pin
       {
         for(retry=UP_EPROM_RETRIES; retry>0; retry--)
         {
@@ -560,10 +573,10 @@ static void write27eprom(uint32_t ictype, uint32_t page, int pulse)
           
           if(dutout==(dutin                  |pgm)) break;
         }
+        break;
       }
       
-      // 2364 is a whole differentstory
-      if(ictype==UP_EPROM_2764)
+      case UP_EPROM_PGM_PIN_OVER:   // /PGM pin + overprogram pulse (2764)
       {
         for(retry=UP_EPROM_RETRIES; retry>0; retry--)
         {
@@ -585,6 +598,12 @@ static void write27eprom(uint32_t ictype, uint32_t page, int pulse)
             break;
           }
         }
+        break;
+      }
+
+      default:
+        retry=0;
+        break;
       }
         
       if(retry==0)
@@ -763,16 +782,8 @@ static void read23eprom(uint32_t ictype, uint8_t mode)
   up_setdirection(UP_23XX_DIR);
   
   // cs magic. the 23xx have a configurable CS or /CS (at factory)
-  csactive=0;
-  csdeactive=0;
-  
-  // not asserted
-  if((ictype==UP_EPROM_2332LL)||(ictype==UP_EPROM_2332HL)||(ictype==UP_EPROM_2364L)) csdeactive|=UP_23XX_CS1;
-  if((ictype==UP_EPROM_2332LL)||(ictype==UP_EPROM_2332LH)) csdeactive|=UP_23XX_CS2;
-  
-  //asserted
-  if((ictype==UP_EPROM_2332LH)||(ictype==UP_EPROM_2332HH)||(ictype==UP_EPROM_2364H)) csactive|=UP_23XX_CS1;
-  if((ictype==UP_EPROM_2332HL)||(ictype==UP_EPROM_2332HH)) csactive|=UP_23XX_CS2;
+  csactive=upeeprom[ictype].cs_active;
+  csdeactive=upeeprom[ictype].cs_inactive;
   
   up_pins(csdeactive);
   
@@ -833,16 +844,26 @@ static void read23eprom(uint32_t ictype, uint8_t mode)
   printf("Took %d ms to execute\r\n", ((time_us_32()-starttime)/1000));
 }
 
-// TODO: caseinsensitive
 static bool up_eprom_find_type(const char* name, uint32_t* out_ictype)
 {
   for (size_t i = 0; i < count_of(up_eprom_aliases); i++) {
-    if (strcmp(name, up_eprom_aliases[i].name) == 0) {
+    if (strcasecmp(name, up_eprom_aliases[i].name) == 0) {
       *out_ictype = up_eprom_aliases[i].ictype;
       return true;
     }
   }
   return false;
+}
+
+static void up_eprom_print_types(void)
+{
+  printf(" available are:");
+  for (size_t i = 0; i < count_of(up_eprom_aliases); i++) {
+    if (i && (i % 8) == 0) printf(",\r\n              ");
+    else if (i) printf(",");
+    printf(" %s", up_eprom_aliases[i].name);
+  }
+  printf("\r\n 23xx: L=/CSx, H=CSx\r\n");
 }
 
 

@@ -7,6 +7,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include "pico/stdlib.h"
 #include "pirate.h"
 #include "command_struct.h"       // File system related
@@ -36,6 +37,35 @@
 static void testdl1414(void);
 static void testtil305(void);
 
+typedef struct {
+  const char* name;
+  void (*test)(void);
+} up_display_device_t;
+
+static const up_display_device_t up_display_devices[] = {
+  {"dl1414", testdl1414},
+  {"til305", testtil305},
+};
+
+static const up_display_device_t* up_display_find(const char* name)
+{
+  for (size_t i = 0; i < count_of(up_display_devices); i++) {
+    if (strcasecmp(name, up_display_devices[i].name) == 0) {
+      return &up_display_devices[i];
+    }
+  }
+  return NULL;
+}
+
+static void up_display_print_types(void)
+{
+  printf(" available are:");
+  for (size_t i = 0; i < count_of(up_display_devices); i++) {
+    printf("%s %s", (i ? "," : ""), up_display_devices[i].name);
+  }
+  printf("\r\n");
+}
+
 
 
 enum uptest_actions_enum {
@@ -64,6 +94,7 @@ void up_display_handler(struct command_result* res)
 {
     uint32_t action;
     char type[16];
+    const up_display_device_t* dev;
 
     if (bp_cmd_help_check(&up_display_def, res->help_flag)) {
         return;
@@ -84,21 +115,23 @@ void up_display_handler(struct command_result* res)
       case UP_DISPLAY_TEST:
         if (!bp_cmd_get_positional_string(&up_display_def, 2, type, sizeof(type)))
         {
-          printf("you need to specify the logic ic\r\n");
+          printf("you need to specify the display type\r\n");
+          up_display_print_types();
           system_config.error = 1;
           return;
         }
 
-          if(strcmp(type, "dl1414")==0) testdl1414();
-          else if(strcmp(type, "til305")==0) testtil305();
-          else
-          {
-            printf("DISPLAY type unknown\r\n");
-            printf(" available are: dl1414, til305\r\n");
-            system_config.error = 1;
-            return;
-          }
-          break;
+        dev = up_display_find(type);
+        if(!dev)
+        {
+          printf("DISPLAY type unknown\r\n");
+          up_display_print_types();
+          system_config.error = 1;
+          return;
+        }
+
+        dev->test();
+        break;
       default: //should never get here, should throw help
         printf("No action defined (test, vtest, dram, logic, buffer, eprom)\r\n");
         system_config.error = 1;  

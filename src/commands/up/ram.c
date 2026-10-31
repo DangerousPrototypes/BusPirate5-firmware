@@ -7,6 +7,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include "pico/stdlib.h"
 #include "pirate.h"
 #include "command_struct.h"       // File system related
@@ -34,11 +35,52 @@
 #include "commands/up/up_lut62xx.h"
 #include "commands/up/up_lutdram41xx.h"
 
+typedef struct up_ram_device up_ram_device_t;
+
 static void initdram41(void);
 static void writedram41(uint32_t col, uint32_t row, bool data);
 static bool readdram41(uint32_t col, uint32_t row);
-static void testdram41(uint32_t variant);
-static void testsram62(uint32_t variant);
+static void testdram41(const up_ram_device_t* dev);
+static void testsram62(const up_ram_device_t* dev);
+
+struct up_ram_device {
+  const char* name;
+  void (*test)(const up_ram_device_t* dev);
+  uint32_t rows;    // DRAM: number of rows (=columns)
+  uint32_t kbit;    // SRAM: size in kbit (128 byte blocks)
+  uint32_t ce2;     // SRAM: CE2 pin, 0 if none
+  uint8_t pins;     // socket placement for up_icprint()
+  uint8_t vcc;
+  uint8_t gnd;
+};
+
+static const up_ram_device_t up_ram_devices[] = {
+  // name      test        rows   kbit  ce2             pins vcc gnd
+  {"4164",     testdram41, 0x100,    0, 0,              16,  8, 16},
+  {"41256",    testdram41, 0x200,    0, 0,              16,  8, 16},
+  {"6264",     testsram62,     0,   64, UP_62XX_CE2_28, 28, 28, 14},
+  {"62256",    testsram62,     0,  256, 0,              28, 28, 14},
+  {"621024",   testsram62,     0, 1024, UP_62XX_CE2_32, 32, 32, 16},
+};
+
+static const up_ram_device_t* up_ram_find(const char* name)
+{
+  for (size_t i = 0; i < count_of(up_ram_devices); i++) {
+    if (strcasecmp(name, up_ram_devices[i].name) == 0) {
+      return &up_ram_devices[i];
+    }
+  }
+  return NULL;
+}
+
+static void up_ram_print_types(void)
+{
+  printf(" available are:");
+  for (size_t i = 0; i < count_of(up_ram_devices); i++) {
+    printf("%s %s", (i ? "," : ""), up_ram_devices[i].name);
+  }
+  printf("\r\n");
+}
 
 enum uptest_actions_enum {
     UP_RAM_TEST,
@@ -67,7 +109,7 @@ void up_ram_handler(struct command_result* res)
 {
     uint32_t action;
     char type[16];
-    uint32_t ictype;
+    const up_ram_device_t* dev;
 
     if (bp_cmd_help_check(&up_ram_def, res->help_flag)) {
         return;
@@ -88,28 +130,22 @@ void up_ram_handler(struct command_result* res)
       case UP_RAM_TEST:
         if (!bp_cmd_get_positional_string(&up_ram_def, 2, type, sizeof(type)))
         {
-          printf("you need to specify the logic ic\r\n");
+          printf("you need to specify the RAM type\r\n");
+          up_ram_print_types();
           system_config.error = 1;
           return;
         }
-        
-        if(strcmp(type, "4164")==0) ictype=UP_DRAM_4164;
-          else if(strcmp(type, "41256")==0) ictype=UP_DRAM_41256;
-          else if(strcmp(type, "6264")==0) ictype=UP_SRAM_6264;
-          else if(strcmp(type, "62256")==0) ictype=UP_SRAM_62256;
-          else if(strcmp(type, "621024")==0) ictype=UP_SRAM_621024;
-          else
-          {
-            printf("RAM type unknown\r\n");
-            printf(" available are: 4164, 41256, 6264, 62256, 621024\r\n");
-            system_config.error = 1;
-            return;
-          }
-        
-        if(ictype<UP_SRAM_6264) testdram41(ictype);
-        else testsram62(ictype);
-        break;
-        
+
+        dev = up_ram_find(type);
+        if(!dev)
+        {
+          printf("RAM type unknown\r\n");
+          up_ram_print_types();
+          system_config.error = 1;
+          return;
+        }
+
+        dev->test(dev);
         break;
       default: //should never get here, should throw help
         printf("No action defined (test, vtest, dram, logic, buffer, eprom)\r\n");
@@ -171,7 +207,7 @@ static bool readdram41(uint32_t col, uint32_t row)
   return (dat&UP_DRAM41_DO);
 }
 
-static void testdram41(uint32_t variant)
+static void testdram41(const up_ram_device_t* dev)
 {
   unsigned int row,col, rowend, colend;
   bool d;
@@ -179,20 +215,10 @@ static void testdram41(uint32_t variant)
   bool ok;
   uint32_t starttime;
   
-  switch(variant)
-  {
-    case UP_DRAM_4164:  rowend=0x100;
-                        colend=0x100;
-                        break;
-    case UP_DRAM_41256: rowend=0x200;
-                        colend=0x200;
-                        break;
-    default:            printf("Unknown DRAM !!\r\n");
-                        system_config.error = 1;
-                        return;
-  }
+  rowend=dev->rows;
+  colend=dev->rows;
   
-  up_icprint(16, 8, 16, 33);
+  up_icprint(dev->pins, dev->vcc, dev->gnd, 33);
   
   printf("Is this correct? y to continue\r\n");
   while(!rx_fifo_try_get(&c));
@@ -297,7 +323,7 @@ static void testdram41(uint32_t variant)
   up_setvcc(0);
 }
 
-static void testsram62(uint32_t variant)
+static void testsram62(const up_ram_device_t* dev)
 {
   int i, j, kbit, pass, test;
   uint8_t testchar;
@@ -307,24 +333,9 @@ static void testsram62(uint32_t variant)
   
   uint8_t sramtest[] = { 0x00, 0xFF, 0xAA, 0x55 };
   
-  switch(variant)
-  {
-    case UP_SRAM_6264:    kbit=64;
-                          ce2=UP_62XX_CE2_28;
-                          up_icprint(28, 28, 14, 33);
-                          break;
-    case UP_SRAM_62256:   kbit=256;
-                          ce2=0;
-                          up_icprint(28, 28, 14, 33);
-                          break;
-    case UP_SRAM_621024:  kbit=1024;
-                          ce2=UP_62XX_CE2_32;
-                          up_icprint(32, 32, 16, 33);
-                          break;
-    default:              printf("Unknown SRAM !!\r\n");
-                          system_config.error = 1;
-                          return;
-  }
+  kbit=dev->kbit;
+  ce2=dev->ce2;
+  up_icprint(dev->pins, dev->vcc, dev->gnd, 33);
 
   printf("Is this correct? y to continue\r\n");
   while(!rx_fifo_try_get(&c));

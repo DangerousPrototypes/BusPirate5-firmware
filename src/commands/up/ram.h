@@ -5,13 +5,6 @@
 
 */
 
-// dram/sram types 0-0xff dram, 0x100+ sram 
-#define UP_DRAM_4164    0
-#define UP_DRAM_41256   1
-#define UP_SRAM_6264    0x100
-#define UP_SRAM_62256   0x101
-#define UP_SRAM_621024  0x102
-
 // pinout for 4164/41256
 // https://www.silicon-ark.co.uk/datasheets/TMS4164-datasheet-texas-instruments.pdf
 // also handy reference: https://pcbjunkie.net/index.php/resources/ram-info-and-cross-reference-page/

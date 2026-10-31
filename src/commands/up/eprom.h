@@ -103,28 +103,6 @@
 #define UP_23XX_DIR  (UP_IO13|UP_IO14|UP_IO15|UP_IO17|UP_IO18|UP_IO19|UP_IO20|UP_IO21)
 
 
-typedef struct {
-  const char* name;
-  uint32_t ictype;
-} up_eprom_alias_t;
-
-static const up_eprom_alias_t up_eprom_aliases[] = {
-  {"2764",   UP_EPROM_2764},  {"27C64",  UP_EPROM_2764},
-  {"27128",  UP_EPROM_27128}, {"27C128", UP_EPROM_27128},
-  {"27256",  UP_EPROM_27256}, {"27C256", UP_EPROM_27256},
-  {"27512",  UP_EPROM_27512}, {"27C512", UP_EPROM_27512},
-  {"27010",  UP_EPROM_27010}, {"27C010", UP_EPROM_27010},
-  {"27020",  UP_EPROM_27020}, {"27C020", UP_EPROM_27020},
-  {"27040",  UP_EPROM_27040}, {"27C040", UP_EPROM_27040},
-  {"27080",  UP_EPROM_27080}, {"27C080", UP_EPROM_27080},
-  {"2332ll", UP_EPROM_2332LL},
-  {"2332lh", UP_EPROM_2332LH},
-  {"2332hl", UP_EPROM_2332HL},
-  {"2332hh", UP_EPROM_2332HH},
-  {"2364l",  UP_EPROM_2364L}, 
-  {"2364h",  UP_EPROM_2364H},
-  
-};
 
 void up_eprom_handler(struct command_result* res);
 extern const struct bp_command_def up_eprom_def;

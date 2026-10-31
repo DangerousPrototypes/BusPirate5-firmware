@@ -164,8 +164,8 @@ static const char* const usage[] = { "eprom [read|readid|write|blank|verify]\r\n
                                      "Verify against buffer:%s eprom verify -t 27c256",
                                      "Read ID of 28 pin EPROM:%s eprom readid -p 28",
                                      "Devices:%s 2764, 27128, 27256, 27512, 27010, 27020, 27040, 27080",
-                                     "%s 27c64, 27c128, 27c256, 27c512, 27c010, 27c020, 27c040, 27c080",
-                                     "%s 2332ll, 2332lh, 2332hl, 2332hh, 2364l, 2364h (l=/CSx, h=CSx)" };
+                                     "        %s 27c64, 27c128, 27c256, 27c512, 27c010, 27c020, 27c040, 27c080",
+                                     "        %s 2332ll, 2332lh, 2332hl, 2332hh, 2364l, 2364h (l=/CSx, h=CSx)" };
 
 const bp_command_def_t up_eprom_def = {
     .name         = "eprom",

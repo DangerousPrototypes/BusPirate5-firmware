@@ -41,44 +41,36 @@ const char rotate[] = "|/-\\|/-\\";
 
 // command configuration
 const struct _mode_command_struct up_commands[] = {
-{   .command="test", 
-        .func=&up_test_handler, 
-        .description_text=T_HELP_SPI_UP, 
+    {   .func=&up_test_handler, 
+        .def=&up_test_def, 
         .supress_fala_capture=true
     },
-    {   .command="logicic", 
-        .func=&up_logic_handler, 
-        .description_text=T_HELP_SPI_UP, 
+    {   .func=&up_logic_handler, 
+        .def=&up_logicic_def, 
         .supress_fala_capture=true
     },
-    {   .command="pic", 
-        .func=&up_pic_handler, 
-        .description_text=T_HELP_SPI_UP, 
+    {   .func=&up_pic_handler, 
+        .def=&up_pic_def, 
         .supress_fala_capture=true
     },
-    {   .command="ram", 
-        .func=&up_ram_handler, 
-        .description_text=T_HELP_SPI_UP, 
+    {   .func=&up_ram_handler, 
+        .def=&up_ram_def, 
         .supress_fala_capture=true
     },
-    {   .command="display", 
-        .func=&up_display_handler, 
-        .description_text=T_HELP_SPI_UP, 
+    {   .func=&up_display_handler, 
+        .def=&up_display_def, 
         .supress_fala_capture=true
     },
-    {   .command="spirom", 
-        .func=&up_spirom_handler, 
-        .description_text=T_HELP_SPI_UP, 
+    {   .func=&up_spirom_handler, 
+        .def=&up_spirom_def, 
         .supress_fala_capture=true
     },
-    {   .command="eprom", 
-        .func=&up_eprom_handler, 
-        .description_text=T_HELP_SPI_UP, 
+    {   .func=&up_eprom_handler, 
+        .def=&up_eprom_def, 
         .supress_fala_capture=true
     },
-    {   .command="buffer", 
-        .func=&up_buffer_handler, 
-        .description_text=T_HELP_SPI_UP, 
+    {   .func=&up_buffer_handler, 
+        .def=&up_buffer_def, 
         .supress_fala_capture=true
     },
 };

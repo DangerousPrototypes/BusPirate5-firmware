@@ -12,7 +12,7 @@
 #include "command_struct.h"       // File system related
 #include "fatfs/ff.h"       // File system related
 #include "pirate/storage.h" // File system related
-#include "ui/ui_cmdln.h"    // This file is needed for the command line parsing functions
+#include "lib/bp_args/bp_cmd.h" // Command definition, help and argument parsing
 #include "ui/ui_prompt.h" // User prompts and menu system
 // #include "ui/ui_const.h"  // Constants and strings
 #include "ui/ui_help.h"    // Functions to display help in a standardized way
@@ -51,37 +51,52 @@ enum uptest_actions_enum {
     UP_EPROM_VERIFY,
 };
 
-static const struct cmdln_action_t uptest_actions[] = {
-    {UP_EPROM_READ, "read"},
-    {UP_EPROM_READID, "readid"},
-    {UP_EPROM_WRITE, "write"},
-    {UP_EPROM_BLANK, "blank"},
-    {UP_EPROM_VERIFY, "verify"},
-};    
+static const bp_command_action_t uptest_action_defs[] = {
+    { UP_EPROM_READ,   "read",   T_HELP_UP_EPROM_READ },
+    { UP_EPROM_READID, "readid", T_HELP_UP_EPROM_READID },
+    { UP_EPROM_WRITE,  "write",  T_HELP_UP_EPROM_WRITE },
+    { UP_EPROM_BLANK,  "blank",  T_HELP_UP_EPROM_BLANK },
+    { UP_EPROM_VERIFY, "verify", T_HELP_UP_EPROM_VERIFY },
+};
 
-static const char* const usage[] = { "up [test|vtest|dram|logic|buffer|eprom|spirom|display|ram]\r\n\t[-t <device>]",
-                                     "Adapter test:%s up test",
-                                     "Adapter voltage test:%s up vtest",
-                                     "DRAM test:%s up dram -t <device>",
-                                     "Logic IC test:%s up logic -t <device>",
-                                     "Firmware buffer:%s up buffer read -f <filename>",
-                                     "EEPROM read/readid/blank/write/verify:%s up eprom read -t <device>",
-                                     "SPI ROM readid/read:%s up spirom readid -t <device>",
-                                     "Display test:%s up display -t <device>",
-                                     "RAM test:%s up ram -t <device>" };
+// note: short flags are case-insensitive, so pulse/debug can't be -P/-Q next to -p/-q
+static const bp_command_opt_t up_eprom_opts[] = {
+    { "type",  't', BP_ARG_REQUIRED, "device", T_HELP_UP_EPROM_TYPE_FLAG },
+    { "page",  'p', BP_ARG_REQUIRED, "page",   T_HELP_UP_EPROM_PAGE_FLAG },
+    { "pulse", 'w', BP_ARG_REQUIRED, "us",     T_HELP_UP_EPROM_PULSE_FLAG },
+    { "quiet", 'q', BP_ARG_NONE,     NULL,     T_HELP_UP_QUIET_FLAG },
+    { "debug", 'd', BP_ARG_NONE,     NULL,     T_HELP_UP_DEBUG_FLAG },
+    { 0 }
+};
 
-static const struct ui_help_options options[] = {
-    0
+static const char* const usage[] = { "eprom [read|readid|write|blank|verify]\r\n\t-t <device> [-p <page>] [-w <us>] [-q] [-d]",
+                                     "Read 27C256 into buffer:%s eprom read -t 27c256",
+                                     "Read 2nd 128K page of 27C080:%s eprom read -t 27c080 -p 1",
+                                     "Blank check:%s eprom blank -t 27c256",
+                                     "Program from buffer, 50us pulse:%s eprom write -t 27c256 -w 50",
+                                     "Verify against buffer:%s eprom verify -t 27c256",
+                                     "Read ID of 28 pin EPROM:%s eprom readid -p 28",
+                                     "Devices:%s 2764, 27128, 27256, 27512, 27010, 27020, 27040, 27080",
+                                     "%s 27c64, 27c128, 27c256, 27c512, 27c010, 27c020, 27c040, 27c080",
+                                     "%s 2332ll, 2332lh, 2332hl, 2332hh, 2364l, 2364h (l=/CSx, h=CSx)" };
+
+const bp_command_def_t up_eprom_def = {
+    .name         = "eprom",
+    .description  = T_HELP_UP_EPROM,
+    .actions      = uptest_action_defs,
+    .action_count = count_of(uptest_action_defs),
+    .opts         = up_eprom_opts,
+    .usage        = usage,
+    .usage_count  = count_of(usage),
 };
 
 void up_eprom_handler(struct command_result* res)
 {
     uint32_t action, value, ictype;
     uint32_t pins, page, pulse;
-    command_var_t arg; 
     char type[16];
 
-    if (ui_help_show(res->help_flag, usage, count_of(usage), &options[0], count_of(options))) {
+    if (bp_cmd_help_check(&up_eprom_def, res->help_flag)) {
         return;
     }
 
@@ -90,17 +105,17 @@ void up_eprom_handler(struct command_result* res)
         return;
     }
 
-    if(cmdln_args_get_action(uptest_actions, count_of(uptest_actions), &action)){
-        ui_help_show(true, usage, count_of(usage), &options[0], count_of(options)); // show help if requested
+    if(!bp_cmd_get_action(&up_eprom_def, &action)){
+        bp_cmd_help_show(&up_eprom_def);
         return;
     }
 
-    if(cmdln_args_find_flag('q')) up_verbose=false;
+    if(bp_cmd_find_flag(&up_eprom_def, 'q')) up_verbose=false;
       else up_verbose=true;
-    if(cmdln_args_find_flag('Q')) up_debug=true;
+    if(bp_cmd_find_flag(&up_eprom_def, 'd')) up_debug=true;
       else up_debug=false;
 
-    if(action!=UP_EPROM_READID && !cmdln_args_find_flag_string('t', &arg, 10, type))
+    if(action!=UP_EPROM_READID && !bp_cmd_get_string(&up_eprom_def, 't', type, 10))
     {
       printf("Use -t to specify EPROM type\r\n");
       system_config.error = 1;
@@ -117,7 +132,7 @@ void up_eprom_handler(struct command_result* res)
       return;
     }
         
-    if(cmdln_args_find_flag_uint32('P', &arg, &value))
+    if(bp_cmd_get_uint32(&up_eprom_def, 'w', &value))
     {
       pulse=value;    // writepulse in us
     }
@@ -126,7 +141,7 @@ void up_eprom_handler(struct command_result* res)
       pulse=100;
     }
     
-    if(cmdln_args_find_flag_uint32('p', &arg, &value))
+    if(bp_cmd_get_uint32(&up_eprom_def, 'p', &value))
     {
       page=value;     // page to read, page=128k for read
       pins=value;     // pins for readid

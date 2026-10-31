@@ -12,7 +12,7 @@
 #include "command_struct.h"       // File system related
 #include "fatfs/ff.h"       // File system related
 #include "pirate/storage.h" // File system related
-#include "ui/ui_cmdln.h"    // This file is needed for the command line parsing functions
+#include "lib/bp_args/bp_cmd.h" // Command definition, help and argument parsing
 // #include "ui/ui_prompt.h" // User prompts and menu system
 // #include "ui/ui_const.h"  // Constants and strings
 #include "ui/ui_help.h"    // Functions to display help in a standardized way
@@ -41,31 +41,30 @@ enum uptest_actions_enum {
     UP_TEST_VOLT,
 };
 
-static const struct cmdln_action_t uptest_actions[] = {
-    {UP_TEST_HW, "hw"},
-    {UP_TEST_VOLT, "volts"}
-};    
+static const bp_command_action_t uptest_action_defs[] = {
+    { UP_TEST_HW,   "hw",    T_HELP_UP_TEST_HW },
+    { UP_TEST_VOLT, "volts", T_HELP_UP_TEST_VOLTS },
+};
 
-static const char* const usage[] = { "up [test|vtest|dram|logic|buffer|eprom|spirom|display|ram]\r\n\t[-t <device>]",
-                                     "Adapter test:%s up test",
-                                     "Adapter voltage test:%s up vtest",
-                                     "DRAM test:%s up dram -t <device>",
-                                     "Logic IC test:%s up logic -t <device>",
-                                     "Firmware buffer:%s up buffer read -f <filename>",
-                                     "EEPROM read/readid/blank/write/verify:%s up eprom read -t <device>",
-                                     "SPI ROM readid/read:%s up spirom readid -t <device>",
-                                     "Display test:%s up display -t <device>",
-                                     "RAM test:%s up ram -t <device>" };
+static const char* const usage[] = { "test [hw|volts]",
+                                     "Adapter hardware test:%s test hw",
+                                     "Adapter voltage test:%s test volts" };
 
-static const struct ui_help_options options[] = {
-    0
+const bp_command_def_t up_test_def = {
+    .name         = "test",
+    .description  = T_HELP_UP_TEST,
+    .actions      = uptest_action_defs,
+    .action_count = count_of(uptest_action_defs),
+    .opts         = NULL,
+    .usage        = usage,
+    .usage_count  = count_of(usage),
 };
 
 void up_test_handler(struct command_result* res)
 {
     uint32_t action;
 
-    if (ui_help_show(res->help_flag, usage, count_of(usage), &options[0], count_of(options))) {
+    if (bp_cmd_help_check(&up_test_def, res->help_flag)) {
         return;
     }
 
@@ -74,8 +73,8 @@ void up_test_handler(struct command_result* res)
         return;
     }
 
-    if(cmdln_args_get_action(uptest_actions, count_of(uptest_actions), &action)){
-        ui_help_show(true, usage, count_of(usage), &options[0], count_of(options)); // show help if requested
+    if(!bp_cmd_get_action(&up_test_def, &action)){
+        bp_cmd_help_show(&up_test_def);
         return;
     }
 

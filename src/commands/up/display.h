@@ -42,5 +42,6 @@
 #define UP_DL1414_DIR (0)
 
 void up_display_handler(struct command_result* res);
+extern const struct bp_command_def up_display_def;
 
 

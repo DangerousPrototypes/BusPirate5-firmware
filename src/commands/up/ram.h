@@ -72,6 +72,7 @@
 #define UP_62XX_DIR  (UP_IO13|UP_IO14|UP_IO15|UP_IO17|UP_IO18|UP_IO19|UP_IO20|UP_IO21)
 
 void up_ram_handler(struct command_result* res);
+extern const struct bp_command_def up_ram_def;
 
 
 

@@ -18,4 +18,5 @@
 
 
 void up_spirom_handler(struct command_result* res);
+extern const struct bp_command_def up_spirom_def;
 

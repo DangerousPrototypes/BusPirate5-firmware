@@ -784,7 +784,7 @@ struct _mode modes[] = {
         .mode_commands_count = &up_commands_count, // mode specific commands count
         .protocol_get_speed = nullfunc7_no_error,      // get the current speed setting of the protocol
         .protocol_preflight_sanity_check = NULL,      // sanity check before executing syntax
-        .setup_def = &dummy1_setup_def,        // command def for mode setup flags
+        .setup_def = NULL,                            // no setup options
     },
 #endif
 };

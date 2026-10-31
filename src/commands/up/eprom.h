@@ -127,5 +127,6 @@ static const up_eprom_alias_t up_eprom_aliases[] = {
 };
 
 void up_eprom_handler(struct command_result* res);
+extern const struct bp_command_def up_eprom_def;
 
 

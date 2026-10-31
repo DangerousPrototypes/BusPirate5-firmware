@@ -18,5 +18,6 @@ typedef struct {
 } up_logic_table_desc_t;
 
 void up_logic_handler(struct command_result* res);
+extern const struct bp_command_def up_logicic_def;
 
 

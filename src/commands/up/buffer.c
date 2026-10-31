@@ -12,7 +12,7 @@
 #include "command_struct.h"       // File system related
 #include "fatfs/ff.h"       // File system related
 #include "pirate/storage.h" // File system related
-#include "ui/ui_cmdln.h"    // This file is needed for the command line parsing functions
+#include "lib/bp_args/bp_cmd.h" // Command definition, help and argument parsing
 // #include "ui/ui_prompt.h" // User prompts and menu system
 // #include "ui/ui_const.h"  // Constants and strings
 #include "ui/ui_help.h"    // Functions to display help in a standardized way
@@ -32,6 +32,7 @@
 #include "mode/up.h"
 #include "commands/up/universalprogrammer_pinout.h"
 #include "commands/up/test.h"
+#include "commands/up/buffer.h"
 
 static void dumpbuffer(uint32_t start, uint32_t len);
 static void crcbuffer(uint32_t start, uint32_t len);
@@ -51,29 +52,43 @@ enum uptest_actions_enum {
     UP_BUFFER_TESTFILL,
 };
 
-static const struct cmdln_action_t uptest_actions[] = {
-    {UP_BUFFER_READ, "read"},
-    {UP_BUFFER_WRITE, "write"},
-    {UP_BUFFER_CRC, "crc"},
-    {UP_BUFFER_CLEAR, "clear"},
-    {UP_BUFFER_SHOW, "show"},
-    {UP_BUFFER_HEXREAD, "hexread"},
-    {UP_BUFFER_TESTFILL, "testfill"},
-};    
+static const bp_command_action_t uptest_action_defs[] = {
+    { UP_BUFFER_READ,     "read",     T_HELP_UP_BUFFER_READ },
+    { UP_BUFFER_WRITE,    "write",    T_HELP_UP_BUFFER_WRITE },
+    { UP_BUFFER_CRC,      "crc",      T_HELP_UP_BUFFER_CRC },
+    { UP_BUFFER_CLEAR,    "clear",    T_HELP_UP_BUFFER_CLEAR },
+    { UP_BUFFER_SHOW,     "show",     T_HELP_UP_BUFFER_SHOW },
+    { UP_BUFFER_HEXREAD,  "hexread",  T_HELP_UP_BUFFER_HEXREAD },
+    { UP_BUFFER_TESTFILL, "testfill", T_HELP_UP_BUFFER_TESTFILL },
+};
 
-static const char* const usage[] = { "up [test|vtest|dram|logic|buffer|eprom|spirom|display|ram]\r\n\t[-t <device>]",
-                                     "Adapter test:%s up test",
-                                     "Adapter voltage test:%s up vtest",
-                                     "DRAM test:%s up dram -t <device>",
-                                     "Logic IC test:%s up logic -t <device>",
-                                     "Firmware buffer:%s up buffer read -f <filename>",
-                                     "EEPROM read/readid/blank/write/verify:%s up eprom read -t <device>",
-                                     "SPI ROM readid/read:%s up spirom readid -t <device>",
-                                     "Display test:%s up display -t <device>",
-                                     "RAM test:%s up ram -t <device>" };
+// note: short flags are case-insensitive, so file offset can't be -O next to -o
+static const bp_command_opt_t up_buffer_opts[] = {
+    { "file",   'f', BP_ARG_REQUIRED, "file",   T_HELP_UP_BUFFER_FILE_FLAG },
+    { "offset", 'o', BP_ARG_REQUIRED, "addr",   T_HELP_UP_BUFFER_OFFSET_FLAG },
+    { "skip",   's', BP_ARG_REQUIRED, "addr",   T_HELP_UP_BUFFER_SKIP_FLAG },
+    { "length", 'l', BP_ARG_REQUIRED, "count",  T_HELP_UP_BUFFER_LENGTH_FLAG },
+    { "byte",   'b', BP_ARG_REQUIRED, "value",  T_HELP_UP_BUFFER_BYTE_FLAG },
+    { 0 }
+};
 
-static const struct ui_help_options options[] = {
-    0
+static const char* const usage[] = { "buffer [read|write|crc|clear|show|hexread|testfill]\r\n\t[-f <file>] [-o <offset>] [-s <file offset>] [-l <length>] [-b <byte>]",
+                                     "Read file into buffer:%s buffer read -f rom.bin",
+                                     "Read 1K from file offset 0x400 to buffer offset 0x100:%s buffer read -f rom.bin -s 0x400 -o 0x100 -l 1024",
+                                     "Read Intel HEX file into buffer:%s buffer hexread -f rom.hex",
+                                     "Write buffer to new file:%s buffer write -f dump.bin -l 8192",
+                                     "Show first 256 bytes:%s buffer show -l 256",
+                                     "Fill buffer with 0xFF:%s buffer clear -b 0xff",
+                                     "Buffer CRC:%s buffer crc -l 32768" };
+
+const bp_command_def_t up_buffer_def = {
+    .name         = "buffer",
+    .description  = T_HELP_UP_BUFFER,
+    .actions      = uptest_action_defs,
+    .action_count = count_of(uptest_action_defs),
+    .opts         = up_buffer_opts,
+    .usage        = usage,
+    .usage_count  = count_of(usage),
 };
 
 void up_buffer_handler(struct command_result* res)
@@ -81,10 +96,9 @@ void up_buffer_handler(struct command_result* res)
     uint32_t action;
     uint32_t boffset, foffset, doffset, length, value;
     uint8_t clearbyte;
-    command_var_t arg;
     char fname[13];  
     
-    if (ui_help_show(res->help_flag, usage, count_of(usage), &options[0], count_of(options))) {
+    if (bp_cmd_help_check(&up_buffer_def, res->help_flag)) {
         return;
     }
 
@@ -93,24 +107,24 @@ void up_buffer_handler(struct command_result* res)
         return;
     }
 
-    if(cmdln_args_get_action(uptest_actions, count_of(uptest_actions), &action)){
-        ui_help_show(true, usage, count_of(usage), &options[0], count_of(options)); // show help if requested
+    if(!bp_cmd_get_action(&up_buffer_def, &action)){
+        bp_cmd_help_show(&up_buffer_def);
         return;
     }
     
-    if(cmdln_args_find_flag_uint32('o', &arg, &value)) boffset=value; // bufferoffset
+    if(bp_cmd_get_uint32(&up_buffer_def, 'o', &value)) boffset=value; // bufferoffset
     else boffset=0;
     
-    if(cmdln_args_find_flag_uint32('O', &arg, &value)) foffset=value; // fileoffset
+    if(bp_cmd_get_uint32(&up_buffer_def, 's', &value)) foffset=value; // fileoffset
     else foffset=0;
     
-    if(cmdln_args_find_flag_uint32('l', &arg, &value)) length=value; // length
+    if(bp_cmd_get_uint32(&up_buffer_def, 'l', &value)) length=value; // length
     else length=128*1024;
 
-    if(cmdln_args_find_flag_uint32('b', &arg, &value)) clearbyte=(value&0x0FF); // clearbyte
+    if(bp_cmd_get_uint32(&up_buffer_def, 'b', &value)) clearbyte=(value&0x0FF); // clearbyte
     else clearbyte=0x00;
     
-    if((action==UP_BUFFER_READ|action==UP_BUFFER_WRITE|action==UP_BUFFER_HEXREAD)&&(!cmdln_args_find_flag_string('f', &arg, 13, fname)))
+    if((action==UP_BUFFER_READ|action==UP_BUFFER_WRITE|action==UP_BUFFER_HEXREAD)&&(!bp_cmd_get_string(&up_buffer_def, 'f', fname, sizeof(fname))))
     {
       printf("No filename given\r\n");
       system_config.error = 1;  

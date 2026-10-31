@@ -12,7 +12,7 @@
 #include "command_struct.h"       // File system related
 #include "fatfs/ff.h"       // File system related
 #include "pirate/storage.h" // File system related
-#include "ui/ui_cmdln.h"    // This file is needed for the command line parsing functions
+#include "lib/bp_args/bp_cmd.h" // Command definition, help and argument parsing
 // #include "ui/ui_prompt.h" // User prompts and menu system
 // #include "ui/ui_const.h"  // Constants and strings
 #include "ui/ui_help.h"    // Functions to display help in a standardized way
@@ -42,24 +42,22 @@ enum uptest_actions_enum {
     UP_DISPLAY_TEST,
 };
 
-static const struct cmdln_action_t uptest_actions[] = {
-    {UP_DISPLAY_TEST, "test"},
+static const bp_command_action_t uptest_action_defs[] = {
+    { UP_DISPLAY_TEST, "test", T_HELP_UP_DISPLAY_TEST },
+};
 
-};    
+static const char* const usage[] = { "display test <device>",
+                                     "Test a DL1414 display:%s display test dl1414",
+                                     "Test a TIL305 display:%s display test til305" };
 
-static const char* const usage[] = { "up [test|vtest|dram|logic|buffer|eprom|spirom|display|ram]\r\n\t[-t <device>]",
-                                     "Adapter test:%s up test",
-                                     "Adapter voltage test:%s up vtest",
-                                     "DRAM test:%s up dram -t <device>",
-                                     "Logic IC test:%s up logic -t <device>",
-                                     "Firmware buffer:%s up buffer read -f <filename>",
-                                     "EEPROM read/readid/blank/write/verify:%s up eprom read -t <device>",
-                                     "SPI ROM readid/read:%s up spirom readid -t <device>",
-                                     "Display test:%s up display -t <device>",
-                                     "RAM test:%s up ram -t <device>" };
-
-static const struct ui_help_options options[] = {
-    0
+const bp_command_def_t up_display_def = {
+    .name         = "display",
+    .description  = T_HELP_UP_DISPLAY,
+    .actions      = uptest_action_defs,
+    .action_count = count_of(uptest_action_defs),
+    .opts         = NULL,
+    .usage        = usage,
+    .usage_count  = count_of(usage),
 };
 
 void up_display_handler(struct command_result* res)
@@ -67,7 +65,7 @@ void up_display_handler(struct command_result* res)
     uint32_t action;
     char type[16];
 
-    if (ui_help_show(res->help_flag, usage, count_of(usage), &options[0], count_of(options))) {
+    if (bp_cmd_help_check(&up_display_def, res->help_flag)) {
         return;
     }
 
@@ -76,15 +74,15 @@ void up_display_handler(struct command_result* res)
         return;
     }
 
-    if(cmdln_args_get_action(uptest_actions, count_of(uptest_actions), &action)){
-        ui_help_show(true, usage, count_of(usage), &options[0], count_of(options)); // show help if requested
+    if(!bp_cmd_get_action(&up_display_def, &action)){
+        bp_cmd_help_show(&up_display_def);
         return;
     }
 
     switch(action)
     {
       case UP_DISPLAY_TEST:
-        if (!cmdln_args_string_by_position(2, sizeof(type), type))
+        if (!bp_cmd_get_positional_string(&up_display_def, 2, type, sizeof(type)))
         {
           printf("you need to specify the logic ic\r\n");
           system_config.error = 1;

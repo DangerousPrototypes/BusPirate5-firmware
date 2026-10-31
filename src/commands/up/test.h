@@ -6,5 +6,6 @@
 */
 
 void up_test_handler(struct command_result* res);
+extern const struct bp_command_def up_test_def;
 
 

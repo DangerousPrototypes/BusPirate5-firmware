@@ -27,16 +27,37 @@ void tx_fifo_put(char* c);
 void tx_fifo_try_put(char* c);
 
 /**
- * @brief Start status bar transmission.
- * @param valid_characters_in_status_bar  Number of valid characters
+ * @brief Write a pre-built buffer into the transmit FIFO.
+ * @param buf  Buffer to send (must not be NULL).
+ * @param len  Number of bytes to send.
+ * @pre Must be called from Core0.
  */
-void tx_sb_start(uint32_t valid_characters_in_status_bar);
+void tx_fifo_write(const char* buf, uint32_t len);
+
+/**
+ * @brief Wait until transmit FIFO is fully drained.
+ * @pre Must be called from Core0.
+ */
+void tx_fifo_wait_drain(void);
+
+/**
+ * @brief Start toolbar buffer transmission.
+ * @param len  Number of valid characters in toolbar buffer
+ */
+void tx_tb_start(uint32_t len);
 
 /**
  * @brief Put character in binary transmit FIFO.
  * @param c  Character to transmit
  */
 void bin_tx_fifo_put(const char c);
+
+/**
+ * @brief Try to put character in binary transmit FIFO without blocking.
+ * @param c  Character to transmit
+ * @return   true if the character was queued, false if the FIFO is full
+ */
+bool bin_tx_fifo_try_put(const char c);
 
 /**
  * @brief Service binary transmit FIFO.
@@ -56,4 +77,5 @@ bool bin_tx_not_empty(void);
  */
 bool bin_tx_fifo_try_get(char* c);
 
-extern char tx_sb_buf[1024];
+extern char tx_tb_buf[1024];
+extern bool tx_tb_buf_ready;

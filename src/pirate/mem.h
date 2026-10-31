@@ -25,6 +25,8 @@ enum big_buffer_owners {
     BP_BIG_BUFFER_SCOPE,
     BP_BIG_BUFFER_LA,
     BP_BIG_BUFFER_DISKFORMAT,
+    BP_BIG_BUFFER_EDITOR,
+    BP_BIG_BUFFER_TXTEST,
     BP_BIG_BUFFER_UP,             // universal programmer
 };
 

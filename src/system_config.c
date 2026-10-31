@@ -69,11 +69,10 @@ void system_init(void) {
     system_config.terminal_ansi_rows = 24;
     system_config.terminal_ansi_columns = 80;
     system_config.terminal_ansi_statusbar = 0;
-    system_config.terminal_ansi_statusbar_update = false;
     system_config.terminal_ansi_color = UI_TERM_NO_COLOR;
     system_config.terminal_update = 0;
     system_config.terminal_hide_cursor = false;
-    system_config.terminal_ansi_statusbar_pause = false;
+    system_config.terminal_toolbar_pause = false;
 
     system_config.storage_available = 0;
     system_config.storage_mount_error = 3;
@@ -131,6 +130,7 @@ void system_init(void) {
     system_config.bpio_debug_enable = false; // default to no debug output for BPIO
     system_config.binmode_select = 0;
     system_config.binmode_lock_terminal = false;
+    system_config.binmode_suppress_monitor = false;
     system_config.binmode_usb_rx_queue_enable =
         true; // enable the binmode RX queue, disable to handle USB directly with tinyusb functions
     system_config.binmode_usb_tx_queue_enable =

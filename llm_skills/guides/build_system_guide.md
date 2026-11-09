@@ -157,6 +157,6 @@ The `dev-debug` service extends the base with USB device passthrough for on-devi
 
 ## Related Documentation
 
-- [Board Abstraction Guide](board_abstraction_guide.md)
-- [Testing Guide](testing_guide.md)
-- Source: [`CMakeLists.txt`](../CMakeLists.txt), [`src/CMakeLists.txt`](../src/CMakeLists.txt), [`docker-compose.yml`](../docker-compose.yml)
+- [Board Abstraction Guide](../../docs/architecture/board_abstraction_guide.md)
+- [Testing Guide](../../docs/testing/testing_guide.md)
+- Source: [`CMakeLists.txt`](../../CMakeLists.txt), [`src/CMakeLists.txt`](../../src/CMakeLists.txt), [`docker-compose.yml`](../../docker-compose.yml)

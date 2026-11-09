@@ -645,6 +645,8 @@ set(buspirate_common
         commands/i2s/sine.c
         commands/i2s/wav.h
         commands/i2s/wav.c
+        commands/i2s/loop.h
+        commands/i2s/loop.c
 )
 set(buspirate_nandflash
         #nand flash management and dhara

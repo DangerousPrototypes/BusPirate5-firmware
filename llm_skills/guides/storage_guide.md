@@ -171,6 +171,6 @@ Refer to the [FatFS documentation](http://elm-chan.org/fsw/ff/) for full details
 ## Related Documentation
 
 - [new_mode_guide.md](new_mode_guide.md) — Step 4: Storage Descriptor
-- [system_config_reference.md](system_config_reference.md) — Global config
-- [error_handling_reference.md](error_handling_reference.md) — FRESULT codes
+- [system_config_reference.md](../../docs/api/system_config_reference.md) — Global config
+- [error_handling_reference.md](../../docs/api/error_handling_reference.md) — FRESULT codes
 - Source: `src/pirate/storage.h`, `src/pirate/storage.c`

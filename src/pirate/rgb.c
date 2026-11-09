@@ -338,24 +338,30 @@ struct rgb_dma_t{
 static struct rgb_dma_t rgb_dma;
 
 static inline void update_pixels(void) {
+    // A divisor of zero (e.g. from a hand-edited config file) must never reach the
+    // division below: on RP2040 the SIO divider returns 0xFFFFFFFF for x/0, which
+    // would drive every pixel to full-brightness white, including "black" ones.
+    uint32_t divisor = system_config.led_brightness_divisor;
+    if (divisor == 0) {
+        divisor = 10;
+    }
     for (int i = 0; i < COUNT_OF_PIXELS; i++) {
 
         // little-endian, so 0x00GGRRBB  is stored as 0xBB 0xRR 0xGG 0x00
         // Shifting it left by 8 bits will give bytes 0x00 0xBB 0xRR 0xGG
         // which allows the PIO to unshift the bytes in the correct order
         CPIXEL_COLOR c = pixels[i];
-        c.r = c.r / system_config.led_brightness_divisor;
-        c.g = c.g / system_config.led_brightness_divisor;
-        c.b = c.b / system_config.led_brightness_divisor;
+        c.r = c.r / divisor;
+        c.g = c.g / divisor;
+        c.b = c.b / divisor;
         rgb_dma.buffer[i] = (c.g << 24) | (c.r << 16) | (c.b << 8);
-
-        // TODO: define symbolic constant for which PIO / state machine (no magic numbers!)
-        //       e.g., #define WS2812_PIO  pio1
-        //       e.g., #define WS2812_SM   3
-        //pio_sm_put_blocking(pio_config.pio, pio_config.sm, toSend);
     }
-    if(!dma_channel_is_busy(rgb_dma.chan)){
-        //dma_channel_configure(dma_chan, &c, &pio_config.pio->txf[pio_config.sm], dma_buffer, COUNT_OF_PIXELS, true);
+    if (rgb_dma.chan < 0) {
+        // DMA channel could not be claimed at init: fall back to blocking PIO writes
+        for (int i = 0; i < COUNT_OF_PIXELS; i++) {
+            pio_sm_put_blocking(pio_config.pio, pio_config.sm, rgb_dma.buffer[i]);
+        }
+    } else if (!dma_channel_is_busy(rgb_dma.chan)) {
         dma_channel_set_read_addr(rgb_dma.chan, rgb_dma.buffer, true);
     }
 }
@@ -703,6 +709,13 @@ void rgb_set_effect(led_effect_t new_effect) {
             PRINT_INFO("RGB: LED effect set to mode %d", new_effect);
             rotate_effects = false;
             effect = new_effect;
+            if (new_effect == LED_EFFECT_DISABLED) {
+                // Blank immediately rather than waiting for the refresh timer, which may
+                // have been stopped by a mode (LED/onboard, logic analyzer, BPIO) that
+                // took over the pixels; "Disable" must always visibly turn the LEDs off.
+                assign_pixel_color(PIXEL_MASK_ALL, PIXEL_COLOR_BLACK);
+                update_pixels();
+            }
         }
         // rgb_irq_enable(true);
     }
@@ -800,6 +813,9 @@ void rgb_init(void) {
     // &pio_config.offset, RGB_CDO, 1, true);
 #endif
     // hard_assert(success);
+    // Claim the state machine so pio_claim_free_sm_and_add_program_for_gpio_range()
+    // (SPI sniffer, picorvd, ...) cannot hand it out to another driver.
+    pio_sm_claim(pio_config.pio, pio_config.sm);
     pio_config.offset = pio_add_program(pio_config.pio, &ws2812_program);
     ws2812_program_init(pio_config.pio, pio_config.sm, pio_config.offset, RGB_CDO, 800000, false);
 
@@ -809,23 +825,20 @@ void rgb_init(void) {
     }
 
     rgb_dma.chan = dma_claim_unused_channel(false);
-    //solid color is a warning DMA not working
-    if(rgb_dma.chan < 0) {
-        for (int i = 0; i < COUNT_OF_PIXELS; i++) {
-            pixels[i] = PIXEL_COLOR_BLACK;
-            pio_sm_put_blocking(pio_config.pio, pio_config.sm, 0xFF00);
-        }
-    }else{
+    if (rgb_dma.chan < 0) {
+        // No DMA channel available: update_pixels() falls back to blocking PIO writes.
+        // Previously this left a solid full-brightness color and never started the
+        // refresh timer, so effect changes (including "Disable") had no effect.
+        PRINT_ERROR("RGB: rgb_init() - no free DMA channel, falling back to blocking PIO writes");
+    } else {
         rgb_dma.config = dma_channel_get_default_config(rgb_dma.chan);
         channel_config_set_transfer_data_size(&rgb_dma.config, DMA_SIZE_32);
         channel_config_set_read_increment(&rgb_dma.config, true);
         channel_config_set_write_increment(&rgb_dma.config, false);
         channel_config_set_dreq(&rgb_dma.config, pio_get_dreq(pio_config.pio, pio_config.sm, true));
         dma_channel_configure(rgb_dma.chan, &rgb_dma.config, &pio_config.pio->txf[pio_config.sm], rgb_dma.buffer, COUNT_OF_PIXELS, false);
-        rgb_irq_enable(true);
     }
-
-
+    rgb_irq_enable(true);
 }
 
 void rgb_set_all(uint8_t r, uint8_t g, uint8_t b) {

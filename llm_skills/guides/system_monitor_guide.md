@@ -142,6 +142,6 @@ PSU API (from `src/pirate/psu.h`):
 ## Related Documentation
 
 - [bio_pin_guide.md](bio_pin_guide.md) — Pin voltage reading
-- [board_abstraction_guide.md](board_abstraction_guide.md) — Platform-specific ADC config
-- [system_config_reference.md](system_config_reference.md) — PSU state fields
+- [board_abstraction_guide.md](../../docs/architecture/board_abstraction_guide.md) — Platform-specific ADC config
+- [system_config_reference.md](../../docs/api/system_config_reference.md) — PSU state fields
 - Source: `src/system_monitor.h`, `src/system_monitor.c`, `src/pirate/amux.h`, `src/pirate/psu.h`

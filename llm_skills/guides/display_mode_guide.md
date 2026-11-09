@@ -127,5 +127,5 @@ uint32_t nullfunc3(void); // Returns 0
 
 ## Related Documentation
 
-- [board_abstraction_guide.md](board_abstraction_guide.md) — LCD pin definitions
+- [board_abstraction_guide.md](../../docs/architecture/board_abstraction_guide.md) — LCD pin definitions
 - Source: `src/displays.h`, `src/displays.c`, `src/display/scope.h`

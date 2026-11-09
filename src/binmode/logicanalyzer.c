@@ -41,7 +41,7 @@ uint32_t la_ptr_reset = 0;
 uint8_t la_base_pin = LA_BPIO0;
 volatile uint8_t la_status = LA_IDLE;
 volatile uint32_t la_sm_done = false;
-bool irq_handler_installed = true;
+bool irq_handler_installed = false;
 bool status_leds_enabled = false;
 //this is a sample count variable for FALA and triggerless captures
 // for triggers, it is the number of samples after 0 
@@ -99,13 +99,15 @@ uint8_t logic_analyzer_read_ptr(uint32_t read_pointer) {
 // this will probably need a mutex
 void logic_analyser_done(void) {
     // turn off stuff!
-    pio_interrupt_clear(pio_config.pio, 0);
-    irq_set_enabled(PIO0_IRQ_0 + (PIO_NUM(pio_config.pio) * 2), false);
-    // irq_set_enabled(pio_get_dreq(pio_config.pio, pio_config.sm, false), false);
-    if(irq_handler_installed){
-        irq_remove_handler(PIO0_IRQ_0 + (PIO_NUM(pio_config.pio) * 2), logic_analyser_done);
-    }
     pio_sm_set_enabled(pio_config.pio, pio_config.sm, false);
+    pio_set_irq0_source_enabled(pio_config.pio, pis_interrupt0, false);
+    pio_interrupt_clear(pio_config.pio, 0);
+    // only touch the NVIC if we installed the handler, other modes (PS2, USB) share PIO0_IRQ_0
+    if(irq_handler_installed){
+        irq_set_enabled(PIO0_IRQ_0 + (PIO_NUM(pio_config.pio) * 2), false);
+        irq_remove_handler(PIO0_IRQ_0 + (PIO_NUM(pio_config.pio) * 2), logic_analyser_done);
+        irq_handler_installed = false;
+    }
 
     if (pio_config.program) {
         // pio_remove_program_and_unclaim_sm(pio_config.program, pio_config.pio, pio_config.sm, pio_config.offset);
@@ -121,11 +123,14 @@ void logic_analyser_done(void) {
 
     // add the preceding chunks of DMA to find the location in the array
     // ready to dump
-    samples_from_zero = la_ptr_reset = la_ptr = tail;
-
-    if(tail==-1){
+    if (tail < 0) {
+        // the ring buffer wrapped exactly and the control channel re-armed a full transfer
         samples_from_zero = LA_BUFFER_SIZE;
+        tail = LA_BUFFER_SIZE - 1;
+    } else {
+        samples_from_zero = tail;
     }
+    la_ptr_reset = la_ptr = tail;
     if(status_leds_enabled){
         rgb_set_all(0x00, 0xff, 0); //,0x00FF00 green for dump
     }
@@ -158,8 +163,15 @@ bool logic_analyzer_is_done(void) {
 void restart_dma() {
     dma_channel_config la_dma_data_config;
     dma_channel_config la_dma_control_config;
-    dma_channel_abort(la_dma_control_channel);
+    // The data channel is normally still active (waiting on the PIO DREQ) from the previous capture,
+    // and it chains to the control channel which in turn re-triggers the data channel.
+    // RP2350-E5: aborting an active channel fires its CHAIN_TO and the channel can be re-triggered on the
+    // last cycle of the abort. With this chained pair that restarts the data channel while
+    // dma_channel_abort() is still spinning on BUSY -> hard hang. Clear EN on both channels first.
+    hw_clear_bits(&dma_hw->ch[la_dma_data_channel].al1_ctrl, DMA_CH0_CTRL_TRIG_EN_BITS);
+    hw_clear_bits(&dma_hw->ch[la_dma_control_channel].al1_ctrl, DMA_CH0_CTRL_TRIG_EN_BITS);
     dma_channel_abort(la_dma_data_channel);
+    dma_channel_abort(la_dma_control_channel);
     la_dma_data_config = dma_channel_get_default_config(la_dma_data_channel);
     la_dma_control_config = dma_channel_get_default_config(la_dma_control_channel);
 
@@ -227,28 +239,33 @@ uint32_t logic_analyzer_configure(
     pio_config.sm = PIO_LOGIC_ANALYZER_SM;
 
     if (trigger_ok) {
-        if (trigger_direction & 1u << trigger_pin) // high level trigger program
-        {
-            // bool success = pio_claim_free_sm_and_add_program_for_gpio_range(&logicanalyzer_high_trigger_program,
-            // &pio_config.pio, &pio_config.sm, &pio_config.offset, LA_BASE_PIN, 8, true); hard_assert(success);
+        if (trigger_direction & 1u << trigger_pin) { // high level trigger program
             pio_config.program = &logicanalyzer_high_trigger_program;
-            pio_config.offset = pio_add_program(pio_config.pio, pio_config.program);
-            actual_frequency = logicanalyzer_high_trigger_program_init(
-                pio_config.pio, pio_config.sm, pio_config.offset, la_base_pin, la_base_pin + trigger_pin, freq, edge);
-        } else // low level trigger program
-        {
-            // bool success = pio_claim_free_sm_and_add_program_for_gpio_range(&logicanalyzer_low_trigger_program,
-            // &pio_config.pio, &pio_config.sm, &pio_config.offset, LA_BASE_PIN, 8, true); hard_assert(success);
+        } else { // low level trigger program
             pio_config.program = &logicanalyzer_low_trigger_program;
-            pio_config.offset = pio_add_program(pio_config.pio, pio_config.program);
-            actual_frequency = logicanalyzer_low_trigger_program_init(
-                pio_config.pio, pio_config.sm, pio_config.offset, la_base_pin, la_base_pin + trigger_pin, freq, edge);
         }
     } else { // else no trigger program
-        // bool success = pio_claim_free_sm_and_add_program_for_gpio_range(&logicanalyzer_no_trigger_program,
-        // &pio_config.pio, &pio_config.sm, &pio_config.offset, LA_BASE_PIN, 8, true); hard_assert(success);
-        pio_config.program = &logicanalyzer_no_trigger_program; // move this before to simplify add program
-        pio_config.offset = pio_add_program(pio_config.pio, pio_config.program);
+        pio_config.program = &logicanalyzer_no_trigger_program;
+    }
+
+    // pio_add_program() returns a negative error when the instruction memory is full
+    // (another mode may be sharing this PIO), don't init the SM at a garbage offset
+    int offset = pio_add_program(pio_config.pio, pio_config.program);
+    if (offset < 0) {
+        printf("Logic analyzer: no free PIO program space\r\n");
+        pio_config.program = 0;
+        irq_handler_installed = false;
+        return 0;
+    }
+    pio_config.offset = (uint)offset;
+
+    if (pio_config.program == &logicanalyzer_high_trigger_program) {
+        actual_frequency = logicanalyzer_high_trigger_program_init(
+            pio_config.pio, pio_config.sm, pio_config.offset, la_base_pin, la_base_pin + trigger_pin, freq, edge);
+    } else if (pio_config.program == &logicanalyzer_low_trigger_program) {
+        actual_frequency = logicanalyzer_low_trigger_program_init(
+            pio_config.pio, pio_config.sm, pio_config.offset, la_base_pin, la_base_pin + trigger_pin, freq, edge);
+    } else {
         actual_frequency =
             logicanalyzer_no_trigger_program_init(pio_config.pio, pio_config.sm, pio_config.offset, la_base_pin, freq);
     }
@@ -260,11 +277,10 @@ uint32_t logic_analyzer_configure(
 
     // interrupt on done notification
     pio_interrupt_clear(pio_config.pio, 0);
-    pio_set_irq0_source_enabled(pio_config.pio, pis_interrupt0, true);
     if(irq_handler_installed) {
+        pio_set_irq0_source_enabled(pio_config.pio, pis_interrupt0, true);
         irq_set_exclusive_handler(PIO0_IRQ_0 + (PIO_NUM(pio_config.pio) * 2), logic_analyser_done);
         irq_set_enabled(PIO0_IRQ_0 + (PIO_NUM(pio_config.pio) * 2), true);
-        irq_set_enabled(pio_get_dreq(pio_config.pio, pio_config.sm, false), true);
     }
     // write sample count and enable sampling
     pio_sm_put_blocking(pio_config.pio, pio_config.sm, samples - 1);
@@ -272,6 +288,9 @@ uint32_t logic_analyzer_configure(
 }
 
 void logic_analyzer_arm(bool led_indicator_enable) {
+    if (!pio_config.program) {
+        return; // configure failed, nothing to arm
+    }
     la_status = LA_ARMED_INIT;
     status_leds_enabled = led_indicator_enable;
     if (led_indicator_enable) {

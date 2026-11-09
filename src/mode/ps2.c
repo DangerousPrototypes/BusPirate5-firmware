@@ -998,6 +998,12 @@ void pio_total_destroy_bp(void)
 #endif
                   NULL;
         if (pio == NULL) break;
+        if (pio == PIO_RGB_LED_PIO) {
+            // The onboard RGB LED driver lives here (pio2 on BP6); clearing its
+            // instruction memory freezes the LEDs until the next reboot.
+            printf("pio_total_destroy_bp: %d skipped (RGB LED PIO)\r\n", pio_index);
+            continue;
+        }
         printf("pio_total_destroy_bp: %d\r\n", pio_index);
         for (int sm = 0; sm < 4; sm++) {
             if (pio_sm_is_claimed(pio, sm)) {

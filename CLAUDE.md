@@ -79,6 +79,14 @@ Modes enabled via `#define BP_USE_*` in `src/pirate.h` (e.g., `BP_USE_HW1WIRE`, 
 - Copyright notices required on new files; modifications need "Modified by" annotation
 - 3rd-party code: MIT preferred, document in `docs/licenses.md`, save license to `docs/third_party_licenses/`
 
+## LLM Skills
+
+Step-by-step feature guides for AI agents live in `llm_skills/` (see `llm_skills/README.md` for the index). Before adding a command, mode, toolbar, display mode, translation, or storage descriptor, read the matching guide in `llm_skills/guides/`.
+
+## User Documentation
+
+The documentation site ([docs.buspirate.com](https://docs.buspirate.com)) is the `docs-hugo/` git submodule (Hugo + Lotus Docs); initialize with `git submodule update --init docs-hugo`. Mode/command docs live next to their implementation (`src/mode/<mode>.md`, `src/commands/<group>/<command>.md`) — see `llm_skills/guides/mode_doc_guide.md` for the house format and site workflow.
+
 ## Dependencies
 
 Pico SDK 2.1.0 (fetched or via `PICO_SDK_PATH`), ARM GCC (`arm-none-eabi`), CMake 3.21+, Python 3. Bundled libraries: FlatCC, nanocobs, linenoise (modified), printf-4.0.0, mjson.

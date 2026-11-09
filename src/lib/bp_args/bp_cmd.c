@@ -5,6 +5,7 @@
  *          the command line buffer using the command definition to correctly
  *          skip flags that consume values.
  */
+// Modified by Copilot: recognize negative values for signed integer options.
 
 #include "bp_cmd.h"
 #include "lib/bp_number/bp_number.h"
@@ -100,6 +101,13 @@ static const bp_command_opt_t *find_opt_by_long_name(const bp_command_def_t *def
     return NULL;
 }
 
+static bool opt_value_present(const char* p, const char* end, const bp_command_opt_t* opt) {
+    if (p >= end || *p == '\0') return false;
+    if (*p != '-') return true;
+    return opt && opt->constraint && opt->constraint->type == BP_VAL_INT32 &&
+           p + 1 < end && p[1] >= '0' && p[1] <= '9';
+}
+
 /**
  * @brief Scan command line for a specific flag.
  * @details Uses def->opts to know which other flags consume values,
@@ -142,7 +150,7 @@ static bool cmd_scan_flag(const bp_command_def_t *def, char flag,
             if (opt && opt->arg_type != BP_ARG_NONE) {
                 // This flag consumes a value
                 p = skip_ws(p, end);
-                if (p < end && *p != '-' && *p != '\0') {
+                if (opt_value_present(p, end, opt)) {
                     const char *v = p;
                     size_t vl = tok_len(p, end);
                     p = v + vl;
@@ -203,7 +211,7 @@ static bool cmd_scan_flag(const bp_command_def_t *def, char flag,
                 } else {
                     // Value is next token
                     p = skip_ws(p, end);
-                    if (p < end && *p != '-' && *p != '\0') {
+                    if (opt_value_present(p, end, opt)) {
                         const char *v = p;
                         size_t vl = tok_len(p, end);
                         p = v + vl;
@@ -293,7 +301,7 @@ bool bp_cmd_get_action(const bp_command_def_t *def, uint32_t *action) {
                 p = skip_tok(p, end);
             } else if (opt2 && opt2->arg_type != BP_ARG_NONE) {
                 p = skip_ws(p, end);
-                if (p < end && *p != '-' && *p != '\0') {
+                if (opt_value_present(p, end, opt2)) {
                     p = skip_tok(p, end);
                 }
             }
@@ -465,7 +473,7 @@ static bool cmd_get_positional_token(const bp_command_def_t *def, uint32_t pos,
             if (!opt) opt = find_opt_in_def(def, opt_char);
             if (opt && opt->arg_type != BP_ARG_NONE) {
                 p = skip_ws(p, end);
-                if (p < end && *p != '-' && *p != '\0') {
+                if (opt_value_present(p, end, opt)) {
                     p = skip_tok(p, end); // skip flag's value
                 }
             }
@@ -483,7 +491,7 @@ static bool cmd_get_positional_token(const bp_command_def_t *def, uint32_t pos,
                 p = skip_tok(p, end); // skip =value
             } else if (opt && opt->arg_type != BP_ARG_NONE) {
                 p = skip_ws(p, end);
-                if (p < end && *p != '-' && *p != '\0') {
+                if (opt_value_present(p, end, opt)) {
                     p = skip_tok(p, end); // skip flag's value
                 }
             }
@@ -1502,7 +1510,7 @@ const char *bp_cmd_hint(const char *buf, size_t len,
                     if (*sc == '=') sc = skip_tok(sc, end);
                     else if (opt && opt->arg_type != BP_ARG_NONE) {
                         sc = skip_ws(sc, end);
-                        if (sc < end && *sc != '-') sc = skip_tok(sc, end);
+                        if (opt_value_present(sc, end, opt)) sc = skip_tok(sc, end);
                     }
                 } else if (sc + 1 < end && sc[1] != ' ' && sc[1] != '\0') {
                     char oc = sc[1]; sc += 2;
@@ -1510,7 +1518,7 @@ const char *bp_cmd_hint(const char *buf, size_t len,
                     if (!opt) opt = find_opt_in_def(def, oc);
                     if (opt && opt->arg_type != BP_ARG_NONE) {
                         sc = skip_ws(sc, end);
-                        if (sc < end && *sc != '-') sc = skip_tok(sc, end);
+                        if (opt_value_present(sc, end, opt)) sc = skip_tok(sc, end);
                     }
                 } else {
                     sc = skip_tok(sc, end);

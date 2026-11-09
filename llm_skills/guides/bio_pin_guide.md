@@ -33,7 +33,7 @@ enum _bp_bio_pins {
 };
 ```
 
-Source: [`src/platform/bpi5-rev10.h`](../src/platform/bpi5-rev10.h)
+Source: [`src/platform/bpi5-rev10.h`](../../src/platform/bpi5-rev10.h)
 
 ## Pin Direction API
 
@@ -95,7 +95,7 @@ extern const uint8_t bio2bufiopin[8];   // BIO pin → buffer IO GPIO
 extern const uint8_t bio2bufdirpin[8];  // BIO pin → buffer direction GPIO
 ```
 
-Source: [`src/platform/bpi5-rev10.h`](../src/platform/bpi5-rev10.h)
+Source: [`src/platform/bpi5-rev10.h`](../../src/platform/bpi5-rev10.h)
 
 Other board revisions (BP5 REV8, BP6) define their own GPIO numbers but use the
 same array names, so `bio_*` functions work unchanged across platforms.
@@ -120,7 +120,7 @@ enum bp_pin_func {
 };
 ```
 
-Source: [`src/system_config.h`](../src/system_config.h)
+Source: [`src/system_config.h`](../../src/system_config.h)
 
 ### Claim / Release Function
 
@@ -207,6 +207,6 @@ meaningful reading. See `src/pirate/amux.h` for the full AMUX API.
 ## Related Documentation
 
 - [new_mode_guide.md](new_mode_guide.md) — Step 5: Hardware Setup and Cleanup
-- [board_abstraction_guide.md](board_abstraction_guide.md) — Platform-specific pin mappings
-- [system_config_reference.md](system_config_reference.md) — Global configuration and pin tracking
-- Source: [`src/pirate/bio.h`](../src/pirate/bio.h), [`src/pirate/bio.c`](../src/pirate/bio.c), [`src/platform/bpi5-rev10.h`](../src/platform/bpi5-rev10.h)
+- [board_abstraction_guide.md](../../docs/architecture/board_abstraction_guide.md) — Platform-specific pin mappings
+- [system_config_reference.md](../../docs/api/system_config_reference.md) — Global configuration and pin tracking
+- Source: [`src/pirate/bio.h`](../../src/pirate/bio.h), [`src/pirate/bio.c`](../../src/pirate/bio.c), [`src/platform/bpi5-rev10.h`](../../src/platform/bpi5-rev10.h)

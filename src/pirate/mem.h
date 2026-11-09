@@ -13,6 +13,7 @@
  *
  *
  */
+// Modified by Copilot: track the I2S audio effects buffer owner.
 
 #ifndef __MEM_H
 #define __MEM_H
@@ -27,6 +28,7 @@ enum big_buffer_owners {
     BP_BIG_BUFFER_DISKFORMAT,
     BP_BIG_BUFFER_EDITOR,
     BP_BIG_BUFFER_TXTEST,
+    BP_BIG_BUFFER_I2S_AUDIO,
 };
 
 /// @brief Attempts to allocate a nand page buffer.

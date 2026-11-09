@@ -1,0 +1,4 @@
+[submodule "docs-hugo"]
+	path = docs-hugo
+	url = https://github.com/DangerousPrototypes/BusPirate-docs-hugo
+	branch = main

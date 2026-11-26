@@ -177,6 +177,9 @@ const char *spi_nand_flash_print_manufacturer(void);
  */
 const char *spi_nand_flash_print_model(void);
 
+/** @brief Print the supported NAND manufacturer, device ID, model, and capacity table. */
+void spi_nand_flash_print_supported_devices(void);
+
 /** @brief Get the internal static device handle.
  *
  * @return Pointer to the initialized device handle, or NULL if no device has been initialized.

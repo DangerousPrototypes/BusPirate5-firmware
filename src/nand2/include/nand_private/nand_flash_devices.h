@@ -23,6 +23,7 @@ typedef struct {
     uint8_t manufacturer_id;
     uint16_t device_id;
     const char *model_name;
+    uint16_t capacity_mbit;
 } spi_nand_flash_device_info_t;
 
 // Device ID (DI) for supported nand flash devices
@@ -76,45 +77,45 @@ typedef struct {
 // Model names for the IDs accepted by the vendor-specific initialization routines.
 #define SPI_NAND_FLASH_DEVICE_TABLE                                                                                \
 {                                                                                                                  \
-    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_51, "GD5F1GQ5UExxG"},                                           \
-    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_41, "GD5F1GQ5RExxG"},                                           \
-    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_31, "GD5F1GQ5UExxH"},                                           \
-    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_21, "GD5F1GQ5RExxH"},                                           \
-    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_52, "GD5F2GQ5UExxG"},                                           \
-    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_42, "GD5F2GQ5RExxG"},                                           \
-    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_32, "GD5F2GQ5UExxH"},                                           \
-    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_22, "GD5F2GQ5xExxH"},                                            \
-    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_55, "GD5F4GQ6UExxG"},                                           \
-    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_45, "GD5F4GQ6RExxG"},                                           \
-    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_35, "GigaDevice 4 Gbit (ID 0x35)"},                              \
-    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_25, "GigaDevice 4 Gbit (ID 0x25)"},                              \
-    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_91, "GD5F1GM7UExxG"},                                           \
-    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_81, "GD5F1GM7RExxG"},                                           \
-    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_95, "GD5F4GM8UExxG"},                                           \
-    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_85, "GD5F4GM8RExxG"},                                           \
-    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_92, "GD5F2GM7UExxG"},                                           \
-    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_82, "GD5F2GM7RExxG"},                                           \
-    {SPI_NAND_FLASH_ALLIANCE_MI, ALLIANCE_DI_25, "AS5F31G04SND-08LIN"},                                           \
-    {SPI_NAND_FLASH_ALLIANCE_MI, ALLIANCE_DI_2E, "AS5F32G04SND-08LIN"},                                           \
-    {SPI_NAND_FLASH_ALLIANCE_MI, ALLIANCE_DI_8E, "AS5F12G04SND-10LIN"},                                           \
-    {SPI_NAND_FLASH_ALLIANCE_MI, ALLIANCE_DI_2F, "AS5F34G04SND-08LIN"},                                           \
-    {SPI_NAND_FLASH_ALLIANCE_MI, ALLIANCE_DI_8F, "AS5F14G04SND-10LIN"},                                           \
-    {SPI_NAND_FLASH_ALLIANCE_MI, ALLIANCE_DI_2D, "AS5F38G04SND-08LIN"},                                           \
-    {SPI_NAND_FLASH_ALLIANCE_MI, ALLIANCE_DI_8D, "AS5F18G04SND-10LIN"},                                           \
-    {SPI_NAND_FLASH_WINBOND_MI, WINBOND_DI_AA20, "W25N512GVxIG/IT"},                                              \
-    {SPI_NAND_FLASH_WINBOND_MI, WINBOND_DI_BA20, "W25N512GWxxR/T"},                                               \
-    {SPI_NAND_FLASH_WINBOND_MI, WINBOND_DI_AA21, "W25N01GVxxxG/T/R"},                                             \
-    {SPI_NAND_FLASH_WINBOND_MI, WINBOND_DI_BA21, "W25N01GWxxxG/T"},                                               \
-    {SPI_NAND_FLASH_WINBOND_MI, WINBOND_DI_BC21, "W25N01JWxxxG/T"},                                               \
-    {SPI_NAND_FLASH_WINBOND_MI, WINBOND_DI_AA22, "W25N02KVxxIR/U"},                                               \
-    {SPI_NAND_FLASH_WINBOND_MI, WINBOND_DI_AA23, "W25N04KVxxIR/U"},                                               \
-    {SPI_NAND_FLASH_MICRON_MI, MICRON_DI_34, "MT29F4G01ABAFD"},                                                   \
-    {SPI_NAND_FLASH_MICRON_MI, MICRON_DI_14, "MT29F1G01ABAFD"},                                                   \
-    {SPI_NAND_FLASH_MICRON_MI, MICRON_DI_15, "MT29F1G01ABAFD (1.8 V)"},                                           \
-    {SPI_NAND_FLASH_MICRON_MI, MICRON_DI_24, "MT29F2G01ABAGD"},                                                   \
-    {SPI_NAND_FLASH_ZETTA_MI, ZETTA_DI_71, "ZD35Q1GC"},                                                           \
-    {SPI_NAND_FLASH_XTX_MI, XTX_DI_37, "XT26G08D"},                                                               \
-    {SPI_NAND_FLASH_DOSILICON_MI, DOSILICON_DI_71, "DS35Q1GA"},                                                   \
+    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_51, "GD5F1GQ5UExxG", 1024}, \
+    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_41, "GD5F1GQ5RExxG", 1024}, \
+    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_31, "GD5F1GQ5UExxH", 1024}, \
+    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_21, "GD5F1GQ5RExxH", 1024}, \
+    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_52, "GD5F2GQ5UExxG", 2048}, \
+    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_42, "GD5F2GQ5RExxG", 2048}, \
+    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_32, "GD5F2GQ5UExxH", 2048}, \
+    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_22, "GD5F2GQ5xExxH", 2048}, \
+    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_55, "GD5F4GQ6UExxG", 4096}, \
+    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_45, "GD5F4GQ6RExxG", 4096}, \
+    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_35, "GigaDevice 4 Gbit (ID 0x35)", 4096}, \
+    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_25, "GigaDevice 4 Gbit (ID 0x25)", 4096}, \
+    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_91, "GD5F1GM7UExxG", 1024}, \
+    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_81, "GD5F1GM7RExxG", 1024}, \
+    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_95, "GD5F4GM8UExxG", 4096}, \
+    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_85, "GD5F4GM8RExxG", 4096}, \
+    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_92, "GD5F2GM7UExxG", 2048}, \
+    {SPI_NAND_FLASH_GIGADEVICE_MI, GIGADEVICE_DI_82, "GD5F2GM7RExxG", 2048}, \
+    {SPI_NAND_FLASH_ALLIANCE_MI, ALLIANCE_DI_25, "AS5F31G04SND-08LIN", 1024}, \
+    {SPI_NAND_FLASH_ALLIANCE_MI, ALLIANCE_DI_2E, "AS5F32G04SND-08LIN", 2048}, \
+    {SPI_NAND_FLASH_ALLIANCE_MI, ALLIANCE_DI_8E, "AS5F12G04SND-10LIN", 2048}, \
+    {SPI_NAND_FLASH_ALLIANCE_MI, ALLIANCE_DI_2F, "AS5F34G04SND-08LIN", 4096}, \
+    {SPI_NAND_FLASH_ALLIANCE_MI, ALLIANCE_DI_8F, "AS5F14G04SND-10LIN", 4096}, \
+    {SPI_NAND_FLASH_ALLIANCE_MI, ALLIANCE_DI_2D, "AS5F38G04SND-08LIN", 8192}, \
+    {SPI_NAND_FLASH_ALLIANCE_MI, ALLIANCE_DI_8D, "AS5F18G04SND-10LIN", 8192}, \
+    {SPI_NAND_FLASH_WINBOND_MI, WINBOND_DI_AA20, "W25N512GVxIG/IT", 512}, \
+    {SPI_NAND_FLASH_WINBOND_MI, WINBOND_DI_BA20, "W25N512GWxxR/T", 512}, \
+    {SPI_NAND_FLASH_WINBOND_MI, WINBOND_DI_AA21, "W25N01GVxxxG/T/R", 1024}, \
+    {SPI_NAND_FLASH_WINBOND_MI, WINBOND_DI_BA21, "W25N01GWxxxG/T", 1024}, \
+    {SPI_NAND_FLASH_WINBOND_MI, WINBOND_DI_BC21, "W25N01JWxxxG/T", 1024}, \
+    {SPI_NAND_FLASH_WINBOND_MI, WINBOND_DI_AA22, "W25N02KVxxIR/U", 2048}, \
+    {SPI_NAND_FLASH_WINBOND_MI, WINBOND_DI_AA23, "W25N04KVxxIR/U", 4096}, \
+    {SPI_NAND_FLASH_MICRON_MI, MICRON_DI_34, "MT29F4G01ABAFD", 4096}, \
+    {SPI_NAND_FLASH_MICRON_MI, MICRON_DI_14, "MT29F1G01ABAFD", 1024}, \
+    {SPI_NAND_FLASH_MICRON_MI, MICRON_DI_15, "MT29F1G01ABAFD (1.8 V)", 1024}, \
+    {SPI_NAND_FLASH_MICRON_MI, MICRON_DI_24, "MT29F2G01ABAGD", 2048}, \
+    {SPI_NAND_FLASH_ZETTA_MI, ZETTA_DI_71, "ZD35Q1GC", 1024}, \
+    {SPI_NAND_FLASH_XTX_MI, XTX_DI_37, "XT26G08D", 8192}, \
+    {SPI_NAND_FLASH_DOSILICON_MI, DOSILICON_DI_71, "DS35Q1GA", 1024}, \
 }
 
 const char *spi_nand_flash_model_name(uint8_t manufacturer_id, uint16_t device_id);

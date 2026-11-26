@@ -160,6 +160,53 @@ const char *spi_nand_flash_model_name(uint8_t manufacturer_id, uint16_t device_i
     return "";
 }
 
+static const char *spi_nand_flash_manufacturer_name(uint8_t manufacturer_id)
+{
+    switch (manufacturer_id) {
+        case SPI_NAND_FLASH_GIGADEVICE_MI:
+            return spi_nand_gigadevice_manufacturer_name();
+        case SPI_NAND_FLASH_ALLIANCE_MI:
+            return spi_nand_alliance_manufacturer_name();
+        case SPI_NAND_FLASH_WINBOND_MI:
+            return spi_nand_winbond_manufacturer_name();
+        case SPI_NAND_FLASH_MICRON_MI:
+            return spi_nand_micron_manufacturer_name();
+        case SPI_NAND_FLASH_ZETTA_MI:
+            return spi_nand_zetta_manufacturer_name();
+        case SPI_NAND_FLASH_XTX_MI:
+            return spi_nand_xtx_manufacturer_name();
+        case SPI_NAND_FLASH_DOSILICON_MI:
+            return spi_nand_dosilicon_manufacturer_name();
+        default:
+            return "Unknown";
+    }
+}
+
+void spi_nand_flash_print_supported_devices(void)
+{
+    printf("Supported SPI NAND devices:\r\n");
+    printf("  %-11s %-10s %-22s %s\r\n", "Manufacturer", "ID", "Model", "Capacity");
+    for (size_t i = 0; i < sizeof(flash_device_table) / sizeof(flash_device_table[0]); i++) {
+        const spi_nand_flash_device_info_t *device = &flash_device_table[i];
+        char id[10];
+        snprintf(id, sizeof(id), "%02X:%04X", device->manufacturer_id, device->device_id);
+
+        if (device->capacity_mbit >= 1024 && (device->capacity_mbit % 1024) == 0) {
+            printf("  %-11s %-10s %-22s %u Gbit\r\n",
+                   spi_nand_flash_manufacturer_name(device->manufacturer_id),
+                   id,
+                   device->model_name,
+                   device->capacity_mbit / 1024);
+        } else {
+            printf("  %-11s %-10s %-22s %u Mbit\r\n",
+                   spi_nand_flash_manufacturer_name(device->manufacturer_id),
+                   id,
+                   device->model_name,
+                   device->capacity_mbit);
+        }
+    }
+}
+
 esp_err_t spi_nand_flash_init_device(spi_nand_flash_config_t *config, spi_nand_flash_device_t **handle)
 {
     RETURN_ON_FALSE(config->spi != NULL, ESP_ERR_INVALID_ARG, TAG, "SPI instance pointer cannot be NULL");

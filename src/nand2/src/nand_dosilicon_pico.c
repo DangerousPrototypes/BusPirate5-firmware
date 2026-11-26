@@ -25,6 +25,11 @@
 
 static const char MANUFACTURER_NAME[] = "Dosilicon";
 
+const char *spi_nand_dosilicon_manufacturer_name(void)
+{
+    return MANUFACTURER_NAME;
+}
+
 esp_err_t spi_nand_dosilicon_init(spi_nand_flash_device_t *dev)
 {
     uint8_t device_id[2] = { 0 };
@@ -42,7 +47,7 @@ esp_err_t spi_nand_dosilicon_init(spi_nand_flash_device_t *dev)
         return ret;
     }
 
-    dev->manufacturer_name = MANUFACTURER_NAME;
+    dev->manufacturer_name = spi_nand_dosilicon_manufacturer_name();
     dev->chip.has_quad_enable_bit = 1;
     dev->chip.quad_enable_bit_pos = 0;
     dev->chip.read_page_delay_us = 60;

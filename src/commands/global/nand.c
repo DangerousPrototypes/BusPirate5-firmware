@@ -25,8 +25,9 @@
 #endif
 
 static const char* const usage[] = {
-    "nand [info|id|raw|regs|gc|scan|stress|move|wipe]\r\n\t[-i(terations) <count>] [-n <sectors>] [-y(es)]",
+    "nand [info|chips|id|raw|regs|gc|scan|stress|move|wipe]\r\n\t[-i(terations) <count>] [-n <sectors>] [-y(es)]",
     "Show FTL info, driver counters and registers:%s nand info",
+    "List supported NAND chips and capacities:%s nand chips",
     "Dump captured READ ID bytes (works even if detection failed):%s nand id",
     "Raw READ ID on the SPI bus, bypassing the driver:%s nand raw",
     "Dump protect/feature/status registers:%s nand regs",
@@ -44,6 +45,7 @@ static const char* const usage[] = {
 
 enum nand_actions {
     NAND_INFO = 1, // enum values start at 1 (0 = no action)
+    NAND_CHIPS,
     NAND_ID,
     NAND_RAW,
     NAND_REGS,
@@ -58,6 +60,7 @@ enum nand_actions {
 
 static const bp_command_action_t nand_action_defs[] = {
     { NAND_INFO,   "info",   0 },
+    { NAND_CHIPS,  "chips",  0 },
     { NAND_ID,     "id",     0 },
     { NAND_RAW,    "raw",    0 },
     { NAND_REGS,   "regs",   0 },
@@ -592,6 +595,9 @@ void nand_handler(struct command_result* res) {
 
     // id/raw/regs are hardware diagnostics that work even when detection failed (no handle required).
     switch (action) {
+        case NAND_CHIPS:
+            spi_nand_flash_print_supported_devices();
+            return;
         case NAND_ID: {
             const uint8_t* id = spi_nand_flash_get_read_id_debug();
             for (uint8_t r = 0; r < 3; r++) {

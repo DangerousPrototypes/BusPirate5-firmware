@@ -18,6 +18,11 @@
 
 static const char MANUFACTURER_NAME[] = "Zetta";
 
+const char *spi_nand_zetta_manufacturer_name(void)
+{
+    return MANUFACTURER_NAME;
+}
+
 // Logging macros
 #if NAND_DEBUG_ENABLE
     #define NAND_LOGD(tag, fmt, ...) printf("[D][%s] " fmt "\n", tag, ##__VA_ARGS__)
@@ -37,7 +42,7 @@ static const char MANUFACTURER_NAME[] = "Zetta";
 
 esp_err_t spi_nand_zetta_init(spi_nand_flash_device_t *dev)
 {
-    dev->manufacturer_name = MANUFACTURER_NAME;
+    dev->manufacturer_name = spi_nand_zetta_manufacturer_name();
     esp_err_t ret = ESP_OK;
     uint8_t device_id = 0;
     spi_nand_transaction_t t = {

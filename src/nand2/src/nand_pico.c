@@ -50,6 +50,8 @@
 #define NAND_ID_DEBUG_ROWS 3
 #define NAND_ID_DEBUG_COLS 6
 static uint8_t nand_read_id_debug[NAND_ID_DEBUG_ROWS][NAND_ID_DEBUG_COLS];
+static const spi_nand_flash_manufacturer_info_t manufacturer_table[] = SPI_NAND_FLASH_MANUFACTURER_TABLE;
+static const spi_nand_flash_device_info_t flash_device_table[] = SPI_NAND_FLASH_DEVICE_TABLE;
 
 const uint8_t *spi_nand_flash_get_read_id_debug(void)
 {
@@ -88,25 +90,14 @@ static esp_err_t detect_chip(spi_nand_flash_device_t *dev)
         spi_nand_execute_transaction(dev, &td);
     }
 
-    switch (manufacturer_id) {
-    case SPI_NAND_FLASH_ALLIANCE_MI:
-        return spi_nand_alliance_init(dev);
-    case SPI_NAND_FLASH_WINBOND_MI:
-        return spi_nand_winbond_init(dev);
-    case SPI_NAND_FLASH_GIGADEVICE_MI:
-        return spi_nand_gigadevice_init(dev);
-    case SPI_NAND_FLASH_MICRON_MI:
-        return spi_nand_micron_init(dev);
-    case SPI_NAND_FLASH_ZETTA_MI:
-        return spi_nand_zetta_init(dev);
-    case SPI_NAND_FLASH_XTX_MI:
-        return spi_nand_xtx_init(dev);
-    case SPI_NAND_FLASH_DOSILICON_MI:
-        return spi_nand_dosilicon_init(dev);
-    default:
-        NAND_LOGE(TAG, "Unknown manufacturer ID: 0x%02X", manufacturer_id);
-        return ESP_ERR_INVALID_RESPONSE;
+    for (size_t i = 0; i < sizeof(manufacturer_table) / sizeof(manufacturer_table[0]); i++) {
+        if (manufacturer_table[i].manufacturer_id == manufacturer_id) {
+            return manufacturer_table[i].init(dev);
+        }
     }
+
+    NAND_LOGE(TAG, "Unknown manufacturer ID: 0x%02X", manufacturer_id);
+    return ESP_ERR_INVALID_RESPONSE;
 }
 
 static esp_err_t unprotect_chip(spi_nand_flash_device_t *dev)
@@ -148,38 +139,43 @@ static esp_err_t configure_chip(spi_nand_flash_device_t *dev)
 static uint8_t work[2048+4];
 static uint8_t read[2048+4];
 static spi_nand_flash_device_t static_device_handle;
-static const spi_nand_flash_device_info_t flash_device_table[] = SPI_NAND_FLASH_DEVICE_TABLE;
-
-const char *spi_nand_flash_model_name(uint8_t manufacturer_id, uint16_t device_id)
-{
-    for (size_t i = 0; i < sizeof(flash_device_table) / sizeof(flash_device_table[0]); i++) {
-        if (flash_device_table[i].manufacturer_id == manufacturer_id && flash_device_table[i].device_id == device_id) {
-            return flash_device_table[i].model_name;
-        }
-    }
-    return "";
-}
 
 static const char *spi_nand_flash_manufacturer_name(uint8_t manufacturer_id)
 {
-    switch (manufacturer_id) {
-        case SPI_NAND_FLASH_GIGADEVICE_MI:
-            return spi_nand_gigadevice_manufacturer_name();
-        case SPI_NAND_FLASH_ALLIANCE_MI:
-            return spi_nand_alliance_manufacturer_name();
-        case SPI_NAND_FLASH_WINBOND_MI:
-            return spi_nand_winbond_manufacturer_name();
-        case SPI_NAND_FLASH_MICRON_MI:
-            return spi_nand_micron_manufacturer_name();
-        case SPI_NAND_FLASH_ZETTA_MI:
-            return spi_nand_zetta_manufacturer_name();
-        case SPI_NAND_FLASH_XTX_MI:
-            return spi_nand_xtx_manufacturer_name();
-        case SPI_NAND_FLASH_DOSILICON_MI:
-            return spi_nand_dosilicon_manufacturer_name();
-        default:
-            return "Unknown";
+    for (size_t i = 0; i < sizeof(manufacturer_table) / sizeof(manufacturer_table[0]); i++) {
+        if (manufacturer_table[i].manufacturer_id == manufacturer_id) {
+            return manufacturer_table[i].name;
+        }
     }
+    return "Unknown";
+}
+
+esp_err_t spi_nand_flash_apply_device_info(spi_nand_flash_device_t *dev,
+                                           uint8_t manufacturer_id,
+                                           uint16_t device_id)
+{
+    for (size_t i = 0; i < sizeof(flash_device_table) / sizeof(flash_device_table[0]); i++) {
+        const spi_nand_flash_device_info_t *device = &flash_device_table[i];
+        if (device->manufacturer_id != manufacturer_id || device->device_id != device_id) {
+            continue;
+        }
+
+        dev->manufacturer_name = spi_nand_flash_manufacturer_name(manufacturer_id);
+        dev->model_name = device->model_name;
+        dev->chip.log2_page_size = device->log2_page_size;
+        dev->chip.log2_ppb = device->log2_ppb;
+        dev->chip.num_blocks = device->num_blocks;
+        dev->chip.read_page_delay_us = device->read_page_delay_us;
+        dev->chip.erase_block_delay_us = device->erase_block_delay_us;
+        dev->chip.program_page_delay_us = device->program_page_delay_us;
+        dev->chip.num_planes = device->num_planes;
+        dev->chip.flags = device->flags;
+        dev->chip.ecc_data.ecc_status_reg_len_in_bits = device->ecc_status_bits;
+        dev->chip.has_quad_enable_bit = device->has_quad_enable_bit;
+        dev->chip.quad_enable_bit_pos = device->quad_enable_bit_pos;
+        return ESP_OK;
+    }
+    return ESP_ERR_INVALID_RESPONSE;
 }
 
 void spi_nand_flash_print_supported_devices(void)

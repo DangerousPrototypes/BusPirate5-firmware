@@ -15,13 +15,6 @@
 #define TAG "nand_xtx"
 #define NAND_DEBUG_ENABLE 0
 
-static const char MANUFACTURER_NAME[] = "XTX";
-
-const char *spi_nand_xtx_manufacturer_name(void)
-{
-    return MANUFACTURER_NAME;
-}
-
 // Logging macros
 #if NAND_DEBUG_ENABLE
     #define NAND_LOGD(tag, fmt, ...) printf("[D][%s] " fmt "\n", tag, ##__VA_ARGS__)
@@ -41,7 +34,6 @@ const char *spi_nand_xtx_manufacturer_name(void)
 
 esp_err_t spi_nand_xtx_init(spi_nand_flash_device_t *dev)
 {
-    dev->manufacturer_name = spi_nand_xtx_manufacturer_name();
     esp_err_t ret = ESP_OK;
     uint8_t device_id = 0;
     spi_nand_transaction_t t = {
@@ -58,21 +50,6 @@ esp_err_t spi_nand_xtx_init(spi_nand_flash_device_t *dev)
         return ret;
     }
 
-    dev->chip.has_quad_enable_bit = 1;
-    dev->chip.quad_enable_bit_pos = 0;
-    dev->chip.erase_block_delay_us = 3500;
-    dev->chip.program_page_delay_us = 650;
-    dev->chip.read_page_delay_us = 50;
     NAND_LOGD(TAG, "%s: device_id: %x\n", __func__, device_id);
-    switch (device_id) {
-    case XTX_DI_37: //XT26G08D
-        dev->chip.num_blocks = 4096;
-        dev->chip.log2_ppb = 6;        // 64 pages per block
-        dev->chip.log2_page_size = 12; // 4096 bytes per page
-        break;
-    default:
-        return ESP_ERR_INVALID_RESPONSE;
-    }
-    dev->model_name = spi_nand_flash_model_name(SPI_NAND_FLASH_XTX_MI, device_id);
-    return ESP_OK;
+    return spi_nand_flash_apply_device_info(dev, SPI_NAND_FLASH_XTX_MI, device_id);
 }

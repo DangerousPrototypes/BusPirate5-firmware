@@ -15,13 +15,6 @@
 #define TAG "nand_winbond"
 #define NAND_DEBUG_ENABLE 0
 
-static const char MANUFACTURER_NAME[] = "Winbond";
-
-const char *spi_nand_winbond_manufacturer_name(void)
-{
-    return MANUFACTURER_NAME;
-}
-
 // Logging macros
 #if NAND_DEBUG_ENABLE
     #define NAND_LOGD(tag, fmt, ...) printf("[D][%s] " fmt "\n", tag, ##__VA_ARGS__)
@@ -41,7 +34,6 @@ const char *spi_nand_winbond_manufacturer_name(void)
 
 esp_err_t spi_nand_winbond_init(spi_nand_flash_device_t *dev)
 {
-    dev->manufacturer_name = spi_nand_winbond_manufacturer_name();
     esp_err_t ret = ESP_OK;
     uint8_t device_id_buf[2] = {0};
     spi_nand_transaction_t t = {
@@ -58,32 +50,7 @@ esp_err_t spi_nand_winbond_init(spi_nand_flash_device_t *dev)
         return ret;
     }
 
-    dev->chip.has_quad_enable_bit = 0;
-    dev->chip.quad_enable_bit_pos = 0;
     uint16_t device_id = (device_id_buf[0] << 8) + device_id_buf[1];
-    dev->chip.read_page_delay_us = 10;
-    dev->chip.erase_block_delay_us = 2500;
-    dev->chip.program_page_delay_us = 320;
     NAND_LOGD(TAG, "%s: device_id: %x\n", __func__, device_id);
-    switch (device_id) {
-    case WINBOND_DI_AA20:
-    case WINBOND_DI_BA20:
-        dev->chip.num_blocks = 512;
-        break;
-    case WINBOND_DI_AA21:
-    case WINBOND_DI_BA21:
-    case WINBOND_DI_BC21:
-        dev->chip.num_blocks = 1024;
-        break;
-    case WINBOND_DI_AA22:
-        dev->chip.num_blocks = 2048;
-        break;
-    case WINBOND_DI_AA23:
-        dev->chip.num_blocks = 4096;
-        break;
-    default:
-        return ESP_ERR_INVALID_RESPONSE;
-    }
-    dev->model_name = spi_nand_flash_model_name(SPI_NAND_FLASH_WINBOND_MI, device_id);
-    return ESP_OK;
+    return spi_nand_flash_apply_device_info(dev, SPI_NAND_FLASH_WINBOND_MI, device_id);
 }

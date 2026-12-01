@@ -15,13 +15,6 @@
 #define TAG "nand_alliance"
 #define NAND_DEBUG_ENABLE 0
 
-static const char MANUFACTURER_NAME[] = "Alliance Memory";
-
-const char *spi_nand_alliance_manufacturer_name(void)
-{
-    return MANUFACTURER_NAME;
-}
-
 // Logging macros
 #if NAND_DEBUG_ENABLE
     #define NAND_LOGD(tag, fmt, ...) printf("[D][%s] " fmt "\n", tag, ##__VA_ARGS__)
@@ -41,7 +34,6 @@ const char *spi_nand_alliance_manufacturer_name(void)
 
 esp_err_t spi_nand_alliance_init(spi_nand_flash_device_t *dev)
 {
-    dev->manufacturer_name = spi_nand_alliance_manufacturer_name();
     esp_err_t ret = ESP_OK;
     uint8_t device_id = 0;
     spi_nand_transaction_t t = {
@@ -58,35 +50,6 @@ esp_err_t spi_nand_alliance_init(spi_nand_flash_device_t *dev)
         return ret;
     }
 
-    dev->chip.has_quad_enable_bit = 1;
-    dev->chip.quad_enable_bit_pos = 0;
-    dev->chip.erase_block_delay_us = 3000;
-    dev->chip.program_page_delay_us = 630;
     NAND_LOGD(TAG, "%s: device_id: %x\n", __func__, device_id);
-    switch (device_id) {
-    case ALLIANCE_DI_25: //AS5F31G04SND-08LIN
-        dev->chip.num_blocks = 1024;
-        dev->chip.read_page_delay_us = 60;
-        break;
-    case ALLIANCE_DI_2E: //AS5F32G04SND-08LIN
-    case ALLIANCE_DI_8E: //AS5F12G04SND-10LIN
-        dev->chip.num_blocks = 2048;
-        dev->chip.read_page_delay_us = 60;
-        break;
-    case ALLIANCE_DI_2F: //AS5F34G04SND-08LIN
-    case ALLIANCE_DI_8F: //AS5F14G04SND-10LIN
-        dev->chip.num_blocks = 4096;
-        dev->chip.read_page_delay_us = 60;
-        break;
-    case ALLIANCE_DI_2D: //AS5F38G04SND-08LIN
-    case ALLIANCE_DI_8D: //AS5F18G04SND-10LIN
-        dev->chip.log2_page_size = 12; // 4k pages
-        dev->chip.num_blocks = 4096;
-        dev->chip.read_page_delay_us = 130; // somewhat slower reads
-        break;
-    default:
-        return ESP_ERR_INVALID_RESPONSE;
-    }
-    dev->model_name = spi_nand_flash_model_name(SPI_NAND_FLASH_ALLIANCE_MI, device_id);
-    return ESP_OK;
+    return spi_nand_flash_apply_device_info(dev, SPI_NAND_FLASH_ALLIANCE_MI, device_id);
 }

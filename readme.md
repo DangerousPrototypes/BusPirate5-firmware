@@ -161,7 +161,7 @@ This project uses code from the following licenses:
 More information on the licenses and components being used can be found [here](docs/licenses.md).  
 
 ## Contributing
-Please see [contributing.md](docs/contributing.md)
+Please see [contributing.md](docs/guides/contributing.md)
 
 ## Trademarks
 

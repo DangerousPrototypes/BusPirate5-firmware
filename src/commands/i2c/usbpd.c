@@ -429,6 +429,12 @@ void usbpd_handler(struct command_result* res) {
                 printf("Requested voltage %d mV is out of range for PDO %d (%d mV - %d mV)\r\n", req_mv, pdo_index, info.voltage_min_mv, info.voltage_max_mv);
                 return;
             }
+            //max for AP33772S!
+            #define AP33772S_MAX_VOLTAGE_MV 28000
+            if(req_mv > AP33772S_MAX_VOLTAGE_MV){
+                printf("Requested voltage %d mV exceeds max for AP33772S chip (%d mV)\r\n", req_mv, AP33772S_MAX_VOLTAGE_MV);
+                return;
+            }
         }
 
         //if specified, must be within limits, else max

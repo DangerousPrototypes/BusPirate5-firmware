@@ -28,8 +28,10 @@ const char* ch32swio_addr_to_regname(uint8_t addr);
 
 //------------------------------------------------------------------------------
 void ch32vswio_cleanup(void){
+  if(!pio_config.program) return;
   pio_remove_program_and_unclaim_sm(&singlewire_program, pio_config.pio, pio_config.sm, pio_config.offset);
   pio_config.offset=0;
+  pio_config.program=0;
 }
 
 void ch32vswio_reset(int pin, int dirpin) {
@@ -44,7 +46,7 @@ void ch32vswio_reset(int pin, int dirpin) {
   gpio_set_slew_rate     (dirpin, GPIO_SLEW_RATE_SLOW);
   gpio_set_function      (dirpin, GPIO_FUNC_PIO0);
 
-  if(pio_config.offset) ch32vswio_cleanup(); //TODO: fix this hack...
+  if(pio_config.program) ch32vswio_cleanup(); //TODO: fix this hack...
 
   bool success = pio_claim_free_sm_and_add_program_for_gpio_range(&singlewire_program, &pio_config.pio, &pio_config.sm, &pio_config.offset, dirpin, 9, true);
   hard_assert(success);

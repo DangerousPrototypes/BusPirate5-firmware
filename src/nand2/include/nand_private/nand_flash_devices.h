@@ -9,7 +9,7 @@
 #pragma once
 
 #include <stdint.h>
-#include "../spi_nand_flash.h"
+ #include "../spi_nand_flash.h"
 #include "nand_flash_chip.h"
 
 typedef struct {
@@ -50,7 +50,7 @@ typedef struct {
 #define SPI_NAND_FLASH_MANUFACTURER_TABLE                                                        \
 {                                                                                                \
     {"GigaDevice",       SPI_NAND_FLASH_GIGADEVICE_MI, spi_nand_gigadevice_init},                \
-    {"Alliance Memory",  SPI_NAND_FLASH_ALLIANCE_MI,   spi_nand_alliance_init},                  \
+    {"Alliance",  SPI_NAND_FLASH_ALLIANCE_MI,   spi_nand_alliance_init},                  \
     {"Winbond",          SPI_NAND_FLASH_WINBOND_MI,    spi_nand_winbond_init},                   \
     {"Micron",           SPI_NAND_FLASH_MICRON_MI,     spi_nand_micron_init},                    \
     {"Zetta",            SPI_NAND_FLASH_ZETTA_MI,      spi_nand_zetta_init},                     \
@@ -72,8 +72,8 @@ typedef struct {
     {SPI_NAND_FLASH_GIGADEVICE_MI, 0x22, "GD5F2GQ5xExxH", 2048, 11, 6, 2048, 25, 3200, 380, 1, 0, 2, 1, 0}, \
     {SPI_NAND_FLASH_GIGADEVICE_MI, 0x55, "GD5F4GQ6UExxG", 4096, 11, 6, 4096, 25, 3200, 380, 1, 0, 2, 1, 0}, \
     {SPI_NAND_FLASH_GIGADEVICE_MI, 0x45, "GD5F4GQ6RExxG", 4096, 11, 6, 4096, 25, 3200, 380, 1, 0, 2, 1, 0}, \
-    {SPI_NAND_FLASH_GIGADEVICE_MI, 0x35, "GigaDevice 4 Gbit (ID 0x35)", 4096, 11, 6, 4096, 25, 3200, 380, 1, 0, 2, 1, 0}, \
-    {SPI_NAND_FLASH_GIGADEVICE_MI, 0x25, "GigaDevice 4 Gbit (ID 0x25)", 4096, 11, 6, 4096, 25, 3200, 380, 1, 0, 2, 1, 0}, \
+    {SPI_NAND_FLASH_GIGADEVICE_MI, 0x35, "GD5?", 4096, 11, 6, 4096, 25, 3200, 380, 1, 0, 2, 1, 0}, \
+    {SPI_NAND_FLASH_GIGADEVICE_MI, 0x25, "GD5?", 4096, 11, 6, 4096, 25, 3200, 380, 1, 0, 2, 1, 0}, \
     {SPI_NAND_FLASH_GIGADEVICE_MI, 0x91, "GD5F1GM7UExxG", 1024, 11, 6, 1024, 25, 3200, 380, 1, 0, 3, 1, 0}, \
     {SPI_NAND_FLASH_GIGADEVICE_MI, 0x81, "GD5F1GM7RExxG", 1024, 11, 6, 1024, 25, 3200, 380, 1, 0, 3, 1, 0}, \
     {SPI_NAND_FLASH_GIGADEVICE_MI, 0x95, "GD5F4GM8UExxG", 4096, 11, 6, 4096, 25, 3200, 380, 1, 0, 3, 1, 0}, \

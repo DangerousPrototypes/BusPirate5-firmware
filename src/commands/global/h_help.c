@@ -131,6 +131,12 @@ void help_handler(struct command_result* res) {
     uint32_t help_action = HELP_GLOBAL;
     bp_cmd_get_action(&help_def, &help_action);
 
+    if (nopager) {
+        ui_help_pager_disable();
+    } else {
+        ui_help_pager_reset();
+    }
+
     switch (help_action) {
         case HELP_MODE:
             help_mode();

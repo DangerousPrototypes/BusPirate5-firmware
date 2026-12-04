@@ -35,24 +35,28 @@ static const uint32_t category_headings[] = {
  * so the page break doesn't reset at each section boundary.
  */
 static uint16_t pager_row;
-static uint8_t  pager_rows;
+static uint16_t pager_rows;
+static bool pager_enabled;
 
 void ui_help_pager_reset(void) {
     pager_row = 0;
     pager_rows = system_config.terminal_ansi_rows;
+    pager_enabled = true;
     // leave a few rows of margin; guard against underflow
     if (pager_rows > 4) {
         pager_rows -= 4;
+    } else {
+        pager_rows = 1;
     }
 }
 
 void ui_help_pager_disable(void) {
     pager_row = 0;
-    pager_rows = 0xFF; // disable paging by setting to max value
+    pager_enabled = false;
 }
 
 static void pager_check(void) {
-    if (pager_row > 0 && (pager_row % pager_rows) == 0) {
+    if (pager_enabled && pager_row > 0 && (pager_row % pager_rows) == 0) {
         ui_term_cmdln_wait_char('\0');
     }
 }

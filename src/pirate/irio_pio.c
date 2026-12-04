@@ -17,13 +17,22 @@ static struct _pio_config pio_config_rx_space;
 static struct _pio_config pio_config_rx_mod_freq;
 static struct _pio_config pio_config_tx;
 static struct _pio_config pio_config_tx_carrier;
-static bool rx_loaded = false; //the three receiver programs are in PIO memory
-static bool tx_loaded = false; //the two transmitter programs are in PIO memory
-//receiver started or FIFOs drained: a frame in progress is gone, the frame functions start over
-static bool rx_frame_buf_restart = false;
-static bool rx_frame_printf_restart = false;
-//a finished carrier measurement waits for a frame since mod_freq_since
-static bool mod_freq_waiting = false;
+
+enum irio_pio_flag {
+    IRIO_PIO_RX_LOADED = (1u << 0), //the three receiver programs are in PIO memory
+    IRIO_PIO_TX_LOADED = (1u << 1), //the two transmitter programs are in PIO memory
+    //receiver started or FIFOs drained: a frame in progress is gone, the frame functions start over
+    IRIO_PIO_RX_FRAME_BUF_RESTART = (1u << 2),
+    IRIO_PIO_RX_FRAME_PRINTF_RESTART = (1u << 3),
+    //a finished carrier measurement waits for a frame since mod_freq_since
+    IRIO_PIO_MOD_FREQ_WAITING = (1u << 4),
+};
+
+#define IRIO_PIO_FLAG_IS_SET(flag) ((irio_pio_flags & (uint32_t)(flag)) != 0u)
+#define IRIO_PIO_FLAG_SET(flag) (irio_pio_flags |= (uint32_t)(flag))
+#define IRIO_PIO_FLAG_CLEAR(flag) (irio_pio_flags &= ~(uint32_t)(flag))
+
+static uint32_t irio_pio_flags;
 static absolute_time_t mod_freq_since;
 
 int _irio_pio_tx_init(uint pin_tx, float desired_period_us, float mod_freq){
@@ -57,7 +66,7 @@ int _irio_pio_tx_init(uint pin_tx, float desired_period_us, float mod_freq){
     pio_config_tx_carrier.program = &ir_out_carrier_program;
     pio_config_tx_carrier.offset = carrier_offset;
     ir_out_carrier_program_init(pio_config_tx_carrier.pio, pio_config_tx_carrier.sm, pio_config_tx_carrier.offset, pin_tx, mod_freq);    
-    tx_loaded = true;
+    IRIO_PIO_FLAG_SET(IRIO_PIO_TX_LOADED);
     return 1;
 }
 
@@ -68,8 +77,8 @@ int irio_pio_tx_init(uint pin_num, uint32_t mod_freq){
 }
 
 void irio_pio_tx_deinit(uint pin_num){
-    if(!tx_loaded) return;
-    tx_loaded = false;
+    if(!IRIO_PIO_FLAG_IS_SET(IRIO_PIO_TX_LOADED)) return;
+    IRIO_PIO_FLAG_CLEAR(IRIO_PIO_TX_LOADED);
     //stop the state machines before their programs are freed
     pio_sm_set_enabled(pio_config_tx.pio, pio_config_tx.sm, false);
     pio_sm_set_enabled(pio_config_tx_carrier.pio, pio_config_tx_carrier.sm, false);
@@ -124,9 +133,7 @@ int _irio_pio_rx_init(uint pin_demod, uint pin_pio2pio, uint pin_learner, float 
     pio_config_rx_mod_freq.offset = mod_freq_offset;
     measure_mod_freq_program_init(pio_config_rx_mod_freq.pio, pio_config_rx_mod_freq.sm, pio_config_rx_mod_freq.offset, pin_learner, divider);
     irio_pio_rx_reset_mod_freq();
-    rx_loaded = true;
-    rx_frame_buf_restart = true;
-    rx_frame_printf_restart = true;
+    IRIO_PIO_FLAG_SET(IRIO_PIO_RX_LOADED | IRIO_PIO_RX_FRAME_BUF_RESTART | IRIO_PIO_RX_FRAME_PRINTF_RESTART);
     return 1;
 }
 
@@ -139,8 +146,8 @@ int irio_pio_rx_init(uint pin_num){
 }
 
 void irio_pio_rx_deinit(uint pin_num){
-    if(!rx_loaded) return;
-    rx_loaded = false;
+    if(!IRIO_PIO_FLAG_IS_SET(IRIO_PIO_RX_LOADED)) return;
+    IRIO_PIO_FLAG_CLEAR(IRIO_PIO_RX_LOADED);
     //stop the state machines before their programs are freed
     pio_sm_set_enabled(pio_config_rx_mark.pio, pio_config_rx_mark.sm, false);
     pio_sm_set_enabled(pio_config_rx_space.pio, pio_config_rx_space.sm, false);
@@ -165,14 +172,13 @@ static bool irio_pio_tx_wait_us(uint32_t timeout_us){
 
 //wait for end of transmission
 bool irio_pio_tx_wait_idle(void){
-    if(!tx_loaded) return true;
+    if(!IRIO_PIO_FLAG_IS_SET(IRIO_PIO_TX_LOADED)) return true;
     //wait for end of transmission, a pair in the FIFO can take up to 131ms
     if(irio_pio_tx_wait_us(2000000)){
-        if(rx_loaded){
+        if(IRIO_PIO_FLAG_IS_SET(IRIO_PIO_RX_LOADED)){
             pio_sm_clear_fifos(pio_config_rx_mark.pio, pio_config_rx_mark.sm);
             pio_sm_clear_fifos(pio_config_rx_space.pio, pio_config_rx_space.sm);
-            rx_frame_buf_restart = true;
-            rx_frame_printf_restart = true;
+            IRIO_PIO_FLAG_SET(IRIO_PIO_RX_FRAME_BUF_RESTART | IRIO_PIO_RX_FRAME_PRINTF_RESTART);
         }
         return true;
     }
@@ -181,17 +187,16 @@ bool irio_pio_tx_wait_idle(void){
 
 //drain both RX FIFOs for sync
 void irio_pio_rxtx_drain_fifo(void){
-    if(!rx_loaded) return;
+    if(!IRIO_PIO_FLAG_IS_SET(IRIO_PIO_RX_LOADED)) return;
     pio_sm_clear_fifos(pio_config_rx_mark.pio, pio_config_rx_mark.sm);
     pio_sm_clear_fifos(pio_config_rx_space.pio, pio_config_rx_space.sm);
-    rx_frame_buf_restart = true;
-    rx_frame_printf_restart = true;
+    IRIO_PIO_FLAG_SET(IRIO_PIO_RX_FRAME_BUF_RESTART | IRIO_PIO_RX_FRAME_PRINTF_RESTART);
     return;
 }
 
 //push a single 16bit MARK and 16bit SPACE to the FIFO
 void irio_pio_tx_write(uint32_t *data){
-    if(!tx_loaded) return;
+    if(!IRIO_PIO_FLAG_IS_SET(IRIO_PIO_TX_LOADED)) return;
     uint16_t mark = (*data)>>16;
     uint16_t space = (*data)&0xffff;
     //the PIO adds one to each count, a 0 would become 65535
@@ -214,7 +219,7 @@ void irio_pio_tx_set_mod_freq(float mod_freq){
 //sends raw array of 32bit values. 
 //upper 16 bits are the mark, lower 16 bits are the space
 void irio_pio_tx_frame_write(float mod_freq, uint16_t pairs, uint32_t *buffer){
-    if(!tx_loaded) return;
+    if(!IRIO_PIO_FLAG_IS_SET(IRIO_PIO_TX_LOADED)) return;
     //configure the PWM for the desired frequency
     irio_pio_tx_set_mod_freq(mod_freq);
 
@@ -234,18 +239,18 @@ void irio_pio_tx_frame_write(float mod_freq, uint16_t pairs, uint32_t *buffer){
 void irio_pio_rx_reset_mod_freq(void){
     pio_sm_clear_fifos(pio_config_rx_mod_freq.pio, pio_config_rx_mod_freq.sm);
     pio_interrupt_clear(pio_config_rx_mod_freq.pio, 0);
-    mod_freq_waiting = false;
+    IRIO_PIO_FLAG_CLEAR(IRIO_PIO_MOD_FREQ_WAITING);
 }
 
 //the learner sees IR the demodulator doesn't (noise, other carriers): a measurement
 //no frame has used for 20ms is not from the next frame, measure again
 static void irio_pio_rx_drop_stale_mod_freq(void){
     if(!pio_interrupt_get(pio_config_rx_mod_freq.pio, 0)){
-        mod_freq_waiting = false;
+        IRIO_PIO_FLAG_CLEAR(IRIO_PIO_MOD_FREQ_WAITING);
         return;
     }
-    if(!mod_freq_waiting){
-        mod_freq_waiting = true;
+    if(!IRIO_PIO_FLAG_IS_SET(IRIO_PIO_MOD_FREQ_WAITING)){
+        IRIO_PIO_FLAG_SET(IRIO_PIO_MOD_FREQ_WAITING);
         mod_freq_since = get_absolute_time();
     }else if(absolute_time_diff_us(mod_freq_since, get_absolute_time()) > 20000){
         irio_pio_rx_reset_mod_freq();
@@ -332,10 +337,10 @@ bool irio_pio_rx_frame_buf(float *mod_freq, uint16_t *us, uint16_t *pairs, uint3
     static uint8_t state = AIR_RESET;
     uint16_t temp;
 
-    if(!rx_loaded) return false; //no receiver, nothing to read
+    if(!IRIO_PIO_FLAG_IS_SET(IRIO_PIO_RX_LOADED)) return false; //no receiver, nothing to read
 
-    if(rx_frame_buf_restart){
-        rx_frame_buf_restart = false;
+    if(IRIO_PIO_FLAG_IS_SET(IRIO_PIO_RX_FRAME_BUF_RESTART)){
+        IRIO_PIO_FLAG_CLEAR(IRIO_PIO_RX_FRAME_BUF_RESTART);
         state = AIR_RESET;
     }
 
@@ -427,10 +432,10 @@ ir_rx_status_t irio_pio_rx_frame_printf(uint32_t *rx_frame) {
     uint16_t low, high;
     static uint8_t state = AIR_RESET;
 
-    if(!rx_loaded) return IR_RX_NO_FRAME; //no receiver, nothing to read
+    if(!IRIO_PIO_FLAG_IS_SET(IRIO_PIO_RX_LOADED)) return IR_RX_NO_FRAME; //no receiver, nothing to read
 
-    if(rx_frame_printf_restart){
-        rx_frame_printf_restart = false;
+    if(IRIO_PIO_FLAG_IS_SET(IRIO_PIO_RX_FRAME_PRINTF_RESTART)){
+        IRIO_PIO_FLAG_CLEAR(IRIO_PIO_RX_FRAME_PRINTF_RESTART);
         state = AIR_RESET;
     }
 

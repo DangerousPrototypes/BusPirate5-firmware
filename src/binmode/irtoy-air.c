@@ -69,6 +69,7 @@ void irtoy_air_cleanup(void) {
 // $38:900,1800,900,65535,;
 // returns AIR_OK when a whole packet is ready, AIR_PENDING until then, or the error that dropped it
 int air_rx_char(air_tx_t *tx, char c){
+
     if(c=='$'){ //beginning of frame
         int result = (tx->state==AIR_TX_IDLE) ? AIR_PENDING : AIR_ERROR_RESTART; //a packet in progress is dropped
         tx->state = AIR_TX_MOD_FREQ;
@@ -238,6 +239,7 @@ void irtoy_air_service(void){
     //to multitask we'd need to make the buffer and air_buffer static
     //which would eat a lot of memory
     //instead we just do a never ending loop here
+    const char version[] = {'\n','!','B','P',' ','V', HARDWARE_VERSION, FIRMWARE_VERSION_H, FIRMWARE_VERSION_L,'!','\n', 0x00};
     while(true){
         //need to be careful about PIO fifo overflow here
         if (!tud_cdc_n_connected(CDC_INTF)) {
@@ -247,7 +249,6 @@ void irtoy_air_service(void){
             continue;
         }else if(send_id){
             send_id=false;
-            const char version[] = {'\n','!','B','P',' ','V', HARDWARE_VERSION, FIRMWARE_VERSION_H, FIRMWARE_VERSION_L,'!','\n', 0x00};
             for (uint32_t i = 0; i < strlen(version); i++) {
                 bin_tx_fifo_put(version[i]);
             }
@@ -289,6 +290,11 @@ void irtoy_air_service(void){
         
         char c;
         while(bin_rx_fifo_try_get(&c)){
+            //send flag back to send version
+            if(c=='v' || c =='V'){
+                send_id=true;
+                continue;            
+            }
             int result = air_rx_char(&tx, c);
             if(result==AIR_OK){ //send the AIR packet
                 irio_pio_rx_deinit(bio2bufiopin[BIO5]);

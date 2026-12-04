@@ -22,6 +22,9 @@ docs/
 │   ├── translation_guide.md      — Localization / translation system
 │   └── contributing.md           — Contributor rules and conventions
 │
+├── modes/                     ← User documentation for protocol modes
+│   └── up_mode.md                — Universal Programmer (UP) mode and commands
+│
 ├── architecture/              ← System design and internals
 │   ├── board_abstraction_guide.md — Hardware variants & pin mapping
 │   ├── dual_core_guide.md         — RP2040/RP2350 dual-core design

@@ -75,6 +75,9 @@ enum {
 #ifdef BP_USE_DUMMY1
     DUMMY1,   /**< Dummy/test mode */
 #endif
+#ifdef BP_USE_UP
+    UP,
+#endif
     MAXPROTO  /**< Total number of protocol modes */
 };
 

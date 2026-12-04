@@ -96,7 +96,7 @@ uint32_t up_setup_exc(void) {
 
     // setup spi
     spi_init(M_SPI_PORT, UP_SPISPEED);
-    hwspi_init(UP_NBITS, UP_CPOL, UP_CPHA);
+    hwspi_init(UP_NBITS, UP_CPOL, UP_CPHA, true);
     hwspi_deselect();
     
     // setup BP pins
@@ -124,6 +124,7 @@ uint32_t up_setup_exc(void) {
     bio_put(M_UP_VPPH, 0); 
     system_set_active(true, M_UP_VPPH, &system_config.aux_active);
 
+    #if 0
     // psu stuff
     psu_result = psucmd_enable(5.0f, 300.0f, false, 10);
     
@@ -152,7 +153,7 @@ uint32_t up_setup_exc(void) {
       system_config.error = 1;
       return 0;
     }
-
+    #endif
     // allocate 128k buffer 
     up_buffer=mem_alloc(128*1024, BP_BIG_BUFFER_UP);
     if(!up_buffer)

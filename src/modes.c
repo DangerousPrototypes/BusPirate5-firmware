@@ -758,7 +758,7 @@ struct _mode modes[] = {
 #endif
 #ifdef BP_USE_UP
     [UP] = {
-        .protocol_name = "UP",                       // friendly name (promptname)
+        .protocol_name = "UNIPROG",                       // friendly name (promptname)
         .protocol_start = up_start,                  // start
         .protocol_start_alt = up_start,              // start with read
         .protocol_stop = up_stop,                    // stop

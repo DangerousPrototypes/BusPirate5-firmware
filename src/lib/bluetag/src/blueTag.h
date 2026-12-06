@@ -111,12 +111,19 @@ static inline void jtagConfig(uint tdiPin, uint tdoPin, uint tckPin, uint tmsPin
 
 // Generate one TCK pulse. Read TDO inside the pulse.
 // Expects TCK to be low upon being called.
+// TCK half period in microseconds, 0 = as fast as possible.
+// Targets that synchronise TCK to their core clock (e.g. ARM926EJ-S: max TCK = CPU clock / 6)
+// miss edges when TCK is toggled without delay.
+extern uint32_t jtagTckHalfPeriodUs;
+
 static inline bool tdoRead(uint jTCK, uint jTDO)
 {
     bool volatile tdoStatus;
     gpio_put(jTCK, 1);
     tdoStatus=gpio_get(jTDO);
+    if (jtagTckHalfPeriodUs) busy_wait_us_32(jtagTckHalfPeriodUs);
     gpio_put(jTCK, 0);
+    if (jtagTckHalfPeriodUs) busy_wait_us_32(jtagTckHalfPeriodUs);
     return(tdoStatus);
 }
 

@@ -223,6 +223,7 @@ static char const * const zh_cn[T_LAST_ITEM_ALWAYS_AT_THE_END]={
     [ T_JTAG_BLUETAG_CHANNELS          ] = NULL,
     [ T_JTAG_BLUETAG_VERSION           ] = NULL,
     [ T_JTAG_BLUETAG_DISABLE           ] = NULL,
+    [ T_JTAG_BLUETAG_DELAY             ] = NULL,
     [ T_JTAG_BLUETAG_DESCRIPTION       ] = NULL,
     [ T_PS2_DESCRIPTION                ] = NULL,
     [ T_USB_DESCRIPTION                ] = NULL,

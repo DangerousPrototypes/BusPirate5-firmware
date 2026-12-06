@@ -228,6 +228,7 @@ static char const * const en_us[]={
 	[T_JTAG_BLUETAG_CHANNELS]="Number of channels to scan (starting from IO0)",
 	[T_JTAG_BLUETAG_VERSION]="Show version",
 	[T_JTAG_BLUETAG_DISABLE]="Disable pin pulsing (JTAG mode)",
+	[T_JTAG_BLUETAG_DELAY]="TCK half period in us, slows the JTAG clock (JTAG mode, default 0 = fastest)",
 	[T_JTAG_BLUETAG_DESCRIPTION]="Find JTAG and SWD pinouts",
 	//PS2
 	[T_PS2_DESCRIPTION]="sniff PS2 protocol",

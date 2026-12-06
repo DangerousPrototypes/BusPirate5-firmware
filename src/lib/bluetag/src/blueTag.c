@@ -28,6 +28,7 @@ const char *banner=R"banner(
 
 
 char *version="1.0.2";
+uint32_t jtagTckHalfPeriodUs = 0;
 
 #ifdef ONBOARD_LED
 const uint onboardLED = ONBOARD_LED;

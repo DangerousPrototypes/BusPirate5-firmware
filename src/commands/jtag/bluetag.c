@@ -27,12 +27,13 @@
 #include "ui/ui_prompt.h"
 
 // This array of strings is used to display help USAGE examples for the dummy command
-static const char* const usage[] = { "bluetag [jtag|swd] [-c <channels>] [-v(ersion)] [-d(isable pulsing)]",
+static const char* const usage[] = { "bluetag [jtag|swd] [-c <channels>] [-v(ersion)] [-d(isable pulsing)] [-k <TCK half period us>]",
                                      "blueTag interactive interface:%s bluetag",
                                      "JTAG scan, 6 channels:%s bluetag jtag -c 6",
                                      "SWD scan, 4 channels:%s bluetag swd -c 4",
                                      "Show version:%s bluetag -v",
                                      "Disable JTAG pin pulsing:%s bluetag jtag -c 6 -d",
+                                     "Slow JTAG clock (~5 kHz):%s bluetag jtag -c 6 -k 100",
                                      "",
                                      "blueTag by @Aodrulez https://github.com/Aodrulez/blueTag" };
 
@@ -50,6 +51,7 @@ static const bp_command_opt_t bluetag_opts[] = {
     { "channels", 'c', BP_ARG_REQUIRED, "count", T_JTAG_BLUETAG_CHANNELS },
     { "version",  'v', BP_ARG_NONE,     NULL,      T_JTAG_BLUETAG_VERSION },
     { "disable",  'd', BP_ARG_NONE,     NULL,      T_JTAG_BLUETAG_DISABLE },
+    { "delay",    'k', BP_ARG_REQUIRED, "us",      T_JTAG_BLUETAG_DELAY },
     { 0 }
 };
 
@@ -107,6 +109,15 @@ void bluetag_handler(struct command_result* res) {
             struct jtagScan_t jtag;
             jtag.channelCount = channels;
             jtag.jPulsePins = !disable_pulse;
+            uint32_t half_period_us = 0;
+            if (bp_cmd_get_uint32(&bluetag_def, 'k', &half_period_us)) {
+                if (half_period_us > 10000) {
+                    printf("Invalid TCK half period (max 10000 us)\r\n");
+                    return;
+                }
+                printf("TCK half period: %d us\r\n", half_period_us);
+            }
+            jtagTckHalfPeriodUs = half_period_us;
             if(!jtagScan(&jtag)){
                 bluetag_progressbar_cleanup(jtag.maxPermutations);
                 printf("\r\n\r\n");

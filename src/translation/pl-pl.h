@@ -223,6 +223,7 @@ static char const * const pl_pl[T_LAST_ITEM_ALWAYS_AT_THE_END]={
     [ T_JTAG_BLUETAG_CHANNELS          ] = "Liczba kanałów do skanowania (od IO0)",
     [ T_JTAG_BLUETAG_VERSION           ] = "Pokaż wersję",
     [ T_JTAG_BLUETAG_DISABLE           ] = "Wyłącz impulsowanie pinów (tryb JTAG)",
+    [ T_JTAG_BLUETAG_DELAY             ] = NULL,
     [ T_JTAG_BLUETAG_DESCRIPTION       ] = "Wykryj wyprowadzenia JTAG i SWD",
     [ T_PS2_DESCRIPTION                ] = NULL,
     [ T_USB_DESCRIPTION                ] = NULL,

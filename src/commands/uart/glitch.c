@@ -171,7 +171,7 @@ static const char pin_labels[][5] = { "TRG", "RDY" };
 
 // timer stuffs
 static repeating_timer_t ticker;
-static uint32_t tick_count_ms = 0;
+static volatile uint32_t tick_count_ms = 0; // incremented from timer callback
 
 // pio struct
 static struct _pio_config glitch_pio;
@@ -580,7 +580,7 @@ void uart_glitch_handler(struct command_result* res) {
 
         // backoff wait time between cycles
         tick_start = get_ticks();
-        if ((get_ticks() - tick_start) < uart_glitch_config.glitch_recycle) {
+        while ((get_ticks() - tick_start) < uart_glitch_config.glitch_recycle) {
             tight_loop_contents();
         }
 

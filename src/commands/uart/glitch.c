@@ -492,6 +492,14 @@ void uart_glitch_handler(struct command_result* res) {
             break;
         }
 
+        // discard anything already in the RX FIFO, so only the target's
+        // response to this trigger is evaluated.  E.g. switching VOUT off
+        // (w, or a mode change) leaves a 0x00 byte behind, which would be
+        // read as a response without the fail character -> false success.
+        while (uart_is_readable(M_UART_PORT)) {
+            (void)uart_getc(M_UART_PORT);
+        }
+
         // set up the FIFO for the PIO:
         // first item is the "on" time for the glitch pulse
         // second item is the number of edges for the trigger character

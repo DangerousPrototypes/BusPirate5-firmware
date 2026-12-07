@@ -120,7 +120,10 @@ void bluetag_handler(struct command_result* res) {
                 if(jtag.xTRST != 0){
                     system_bio_update_purpose_and_label(true, (jtag.xTRST-8), BP_PIN_MODE, jtag_pin_labels[0]);
                 }*/
-            }            
+            }
+            // the scan leaves the IOs as driven outputs: release them
+            jtag_cleanup();
+            jtag_setup_exc();
         }
         
         if(action == BLUETAG_SWD){
@@ -139,7 +142,10 @@ void bluetag_handler(struct command_result* res) {
                 /*char swd_pin_labels[][5] = { "SCLK", "SDIO" };
                 system_bio_update_purpose_and_label(true, (swd.xSwdClk-8), BP_PIN_MODE, swd_pin_labels[0]);
                 system_bio_update_purpose_and_label(true, (swd.xSwdIO-8), BP_PIN_MODE, swd_pin_labels[1]);*/
-            }     
+            }
+            // the scan leaves the IOs as driven outputs: release them
+            jtag_cleanup();
+            jtag_setup_exc();
         }
 
     } else {
@@ -252,6 +258,7 @@ static void bluetag_cli(void){
                         system_bio_update_purpose_and_label(true, (jtag.xTRST-8), BP_PIN_MODE, jtag_pin_labels[0]);
                     }
                 }
+                bio_init(); // release the IOs left as driven outputs by the scan
                 break;
 
             case 's':  
@@ -270,7 +277,8 @@ static void bluetag_cli(void){
                     char swd_pin_labels[][5] = { "SCLK", "SDIO" };
                     system_bio_update_purpose_and_label(true, (swd.xSwdClk-8), BP_PIN_MODE, swd_pin_labels[0]);
                     system_bio_update_purpose_and_label(true, (swd.xSwdIO-8), BP_PIN_MODE, swd_pin_labels[1]);
-                }                
+                }
+                bio_init(); // release the IOs left as driven outputs by the scan
                 break;
 
             case 'p':

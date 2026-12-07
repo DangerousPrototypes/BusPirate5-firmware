@@ -117,7 +117,7 @@ void bluetag_handler(struct command_result* res) {
                 }
                 printf("TCK half period: %d us\r\n", half_period_us);
             }
-            jtagTckHalfPeriodUs = half_period_us;
+            jtag.tckHalfPeriodUs = half_period_us;
             if(!jtagScan(&jtag)){
                 bluetag_progressbar_cleanup(jtag.maxPermutations);
                 printf("\r\n\r\n");
@@ -245,6 +245,7 @@ static void bluetag_cli(void){
                 jtag_cleanup();
                 jtag.channelCount = get_channels(4, 8);
                 jtag.jPulsePins = jPulsePins;
+                jtag.tckHalfPeriodUs = 0;
                 if(jtag.channelCount == 0){
                     printf("\r\nAbort\r\n\r\n");
                     break;

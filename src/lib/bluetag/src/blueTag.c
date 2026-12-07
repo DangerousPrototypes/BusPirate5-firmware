@@ -28,7 +28,6 @@ const char *banner=R"banner(
 
 
 char *version="1.0.2";
-uint32_t jtagTckHalfPeriodUs = 0;
 
 #ifdef ONBOARD_LED
 const uint onboardLED = ONBOARD_LED;
@@ -202,7 +201,7 @@ void tckPulse(struct jtagScan_t *jtag)
 {
     bool tdoStatus;
     //tdoStatus=tdoRead();
-    tdoStatus=tdoRead(jtag->jTCK, jtag->jTDO);
+    tdoStatus=tdoRead(jtag->jTCK, jtag->jTDO, jtag->tckHalfPeriodUs);
 }
 
 void restoreIdle(struct jtagScan_t *jtag)
@@ -275,7 +274,7 @@ void getDeviceIDs(struct jtagScan_t *jtag, int number)
         {
             tempValue <<= 1;
             //tempValue |= tdoRead();
-            tempValue |= tdoRead(jtag->jTCK, jtag->jTDO);
+            tempValue |= tdoRead(jtag->jTCK, jtag->jTDO, jtag->tckHalfPeriodUs);
         }
         tempValue = bitReverse(tempValue);
         jtag->deviceIDs[x]=tempValue;
@@ -396,7 +395,7 @@ int detectDevices(struct jtagScan_t *jtag)
     for(x = 0; x < (MAX_DEVICES_LEN - 1); x++)
     {
         //if(tdoRead() == false)
-        if(tdoRead(jtag->jTCK, jtag->jTDO) == false)
+        if(tdoRead(jtag->jTCK, jtag->jTDO, jtag->tckHalfPeriodUs) == false)
         {
             break;                      // Our 0 has propagated through the entire chain
                                         // 'x' holds the number of devices
@@ -444,7 +443,7 @@ uint32_t shiftArray(struct jtagScan_t *jtag, uint32_t array, int numBits)
         array >>= 1 ;
         tempData <<= 1;
         //tempData |=tdoRead();
-        tempData |=tdoRead(jtag->jTCK, jtag->jTDO);
+        tempData |=tdoRead(jtag->jTCK, jtag->jTDO, jtag->tckHalfPeriodUs);
     }
     return(tempData);
 }
@@ -924,6 +923,7 @@ static int main()
                 struct jtagScan_t jtag;
                 jtag.channelCount = getChannels(4, maxChannels);
                 jtag.jPulsePins = jPulsePins;
+                jtag.tckHalfPeriodUs = 0;
                 if(!jtagScan(&jtag))
                 {
                     printProgress(jtag.maxPermutations, jtag.maxPermutations);

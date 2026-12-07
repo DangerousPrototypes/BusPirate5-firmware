@@ -35,6 +35,7 @@ struct jtagScan_t
     uint progressCount;
     uint maxPermutations;
     uint jDeviceCount;
+    uint32_t tckHalfPeriodUs; // TCK half period in us, 0 = as fast as possible
     uint32_t deviceIDs[MAX_DEVICES_LEN]; // Array to store identified device IDs
 };
 
@@ -111,19 +112,17 @@ static inline void jtagConfig(uint tdiPin, uint tdoPin, uint tckPin, uint tmsPin
 
 // Generate one TCK pulse. Read TDO inside the pulse.
 // Expects TCK to be low upon being called.
-// TCK half period in microseconds, 0 = as fast as possible.
+// tckHalfPeriodUs: TCK half period in microseconds, 0 = as fast as possible.
 // Targets that synchronise TCK to their core clock (e.g. ARM926EJ-S: max TCK = CPU clock / 6)
 // miss edges when TCK is toggled without delay.
-extern uint32_t jtagTckHalfPeriodUs;
-
-static inline bool tdoRead(uint jTCK, uint jTDO)
+static inline bool tdoRead(uint jTCK, uint jTDO, uint32_t tckHalfPeriodUs)
 {
     bool volatile tdoStatus;
     gpio_put(jTCK, 1);
     tdoStatus=gpio_get(jTDO);
-    if (jtagTckHalfPeriodUs) busy_wait_us_32(jtagTckHalfPeriodUs);
+    if (tckHalfPeriodUs) busy_wait_us_32(tckHalfPeriodUs);
     gpio_put(jTCK, 0);
-    if (jtagTckHalfPeriodUs) busy_wait_us_32(jtagTckHalfPeriodUs);
+    if (tckHalfPeriodUs) busy_wait_us_32(tckHalfPeriodUs);
     return(tdoStatus);
 }
 

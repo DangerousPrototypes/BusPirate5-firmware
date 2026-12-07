@@ -26,7 +26,7 @@
 //       .def=&menu_demo_def, .category=CMD_CAT_HIDDEN }
 //
 // See also:
-//   llm_skills/guides/vt100_menu_guide.md — full developer documentation
+//   skills/guides/vt100_menu_guide.md — full developer documentation
 //   src/lib/vt100_menu/vt100_menu.h  — framework API reference
 //   src/lib/hx/editor.c              — hex editor integration (complex)
 //   src/lib/kilo/kilo.c              — text editor integration (complex)

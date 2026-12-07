@@ -30,6 +30,8 @@ The table below is the canonical index. The old `docs/guides/` location is retir
 | [guides/bpio_protocol_guide.md](guides/bpio_protocol_guide.md) | Extending the BPIO FlatBuffers binary protocol (`bpio.fbs`, flatcc, handlers, Python client) |
 | [guides/host_testing_guide.md](guides/host_testing_guide.md) | Writing and running host-side unit tests (`tests/`, stubs, harness patterns) |
 | [guides/mode_doc_guide.md](guides/mode_doc_guide.md) | Writing user-facing mode/command docs (house format, Hugo/Lotus Docs-safe markdown, `docs-hugo/` site submodule) |
+| [guides/user_documentation_guide.md](guides/user_documentation_guide.md) | Updating the public Hugo/Lotus Docs site in the `docs-hugo/` submodule (command/protocol reference and binmode pages) |
+| [guides/terminal_capture_guide.md](guides/terminal_capture_guide.md) | Generating autosnip/autocast command files and VT100 captures for new or changed commands and modes |
 | [guides/dual_core_safety_guide.md](guides/dual_core_safety_guide.md) | Core-safe code rules (SPSC queues, SPI mutex, LCD lockout, shared state) |
 | [guides/debugging_guide.md](guides/debugging_guide.md) | Debugging workflows (RTT over SWD, debug macros, flashing loop, crash capture) |
 

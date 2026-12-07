@@ -8,8 +8,8 @@ This repository supports multiple coding agents through shared, tool-independent
 
 Before implementing a feature or fixing a subsystem covered by the repository's skills:
 
-1. Read [`llm_skills/README.md`](llm_skills/README.md).
-2. Read every matching guide in [`llm_skills/guides/`](llm_skills/guides/).
+1. Read [`skills/README.md`](skills/README.md).
+2. Read every matching guide in [`skills/guides/`](skills/guides/).
 3. Follow the guide's required registration, validation, safety, and documentation steps.
 
 The guide index covers commands, modes, toolbars, displays, buffered I/O, storage, system monitoring, builds, translations, menus, PIO, boards, BPIO, host tests, user documentation, dual-core safety, and debugging. It is the canonical index for Claude, MAI-2, Copilot, and other AI agents; do not use the retired `docs/guides/` location.

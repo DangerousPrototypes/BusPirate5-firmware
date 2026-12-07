@@ -53,7 +53,7 @@ docs/
 └── third_party_licenses/      ← License texts for bundled libraries
 ```
 
-How-to guides for adding features (skills for LLM agents and humans alike) live in [`llm_skills/guides/`](../llm_skills/guides/):
+How-to guides for adding features (skills for LLM agents and humans alike) live in [`skills/guides/`](../skills/guides/):
 
 - `new_command_guide.md` — Creating a new global/mode command
 - `new_mode_guide.md` — Creating a new protocol mode
@@ -80,8 +80,8 @@ LLM agent prompts live in [`.github/prompts/`](../.github/prompts/) (not human d
 
 **New to the codebase?** Start with:
 1. [Contributing](guides/contributing.md)
-2. [Build System](../llm_skills/guides/build_system_guide.md)
-3. [New Command Guide](../llm_skills/guides/new_command_guide.md)
+2. [Build System](../skills/guides/build_system_guide.md)
+3. [New Command Guide](../skills/guides/new_command_guide.md)
 
 **Working on commands?** See the [bp_cmd API](api/bp_cmd_parsing_api.md) and [patterns cookbook](api/bp_cmd_patterns.md).
 

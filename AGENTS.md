@@ -12,7 +12,7 @@ Before implementing a feature or fixing a subsystem covered by the repository's 
 2. Read every matching guide in [`skills/guides/`](skills/guides/).
 3. Follow the guide's required registration, validation, safety, and documentation steps.
 
-The guide index covers commands, modes, toolbars, displays, buffered I/O, storage, system monitoring, builds, translations, menus, PIO, boards, BPIO, host tests, user documentation, dual-core safety, and debugging. It is the canonical index for Claude, MAI-2, Copilot, and other AI agents; do not use the retired `docs/guides/` location.
+The guide index covers commands, modes, toolbars, displays, buffered I/O, storage, system monitoring, builds, translations, menus, PIO, boards, BPIO, host tests, user documentation, terminal captures, embedded memory usage, dual-core safety, and debugging. It is the canonical index for Claude, MAI-2, Copilot, and other AI agents; do not use the retired `docs/guides/` location.
 
 ## Project instructions
 

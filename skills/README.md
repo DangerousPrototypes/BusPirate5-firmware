@@ -32,6 +32,7 @@ The table below is the canonical index. The old `docs/guides/` location is retir
 | [guides/mode_doc_guide.md](guides/mode_doc_guide.md) | Writing user-facing mode/command docs (house format, Hugo/Lotus Docs-safe markdown, `docs-hugo/` site submodule) |
 | [guides/user_documentation_guide.md](guides/user_documentation_guide.md) | Updating the public Hugo/Lotus Docs site in the `docs-hugo/` submodule (command/protocol reference and binmode pages) |
 | [guides/terminal_capture_guide.md](guides/terminal_capture_guide.md) | Generating autosnip/autocast command files and VT100 captures for new or changed commands and modes |
+| [guides/embedded_memory_guide.md](guides/embedded_memory_guide.md) | Choosing variable scope and lifetime, keeping large data off the stack, and packing persistent boolean state |
 | [guides/dual_core_safety_guide.md](guides/dual_core_safety_guide.md) | Core-safe code rules (SPSC queues, SPI mutex, LCD lockout, shared state) |
 | [guides/debugging_guide.md](guides/debugging_guide.md) | Debugging workflows (RTT over SWD, debug macros, flashing loop, crash capture) |
 

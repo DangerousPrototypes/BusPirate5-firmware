@@ -81,7 +81,7 @@ Modes enabled via `#define BP_USE_*` in `src/pirate.h` (e.g., `BP_USE_HW1WIRE`, 
 
 ## LLM Skills
 
-Step-by-step repository guides for AI agents live in `skills/` (start with `skills/README.md`). Before working on a command, mode, toolbar, display, translation, board, storage, binary protocol, testing, debugging, or related subsystem, read the matching guide in `skills/guides/`.
+Step-by-step repository guides for AI agents live in `skills/` (start with `skills/README.md`). Before working on a command, mode, toolbar, display, translation, board, storage, binary protocol, terminal capture, embedded memory, testing, debugging, or related subsystem, read the matching guide in `skills/guides/`.
 
 `AGENTS.md` is the shared entry point for Claude, MAI-2, Copilot, and other coding agents. Treat the `skills/README.md` guide table as the canonical index; do not look for these skills under the old `docs/guides/` path.
 

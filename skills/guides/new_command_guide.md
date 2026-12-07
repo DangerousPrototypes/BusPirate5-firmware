@@ -673,7 +673,7 @@ const bp_command_def_t psu_disable_def = { .name="w", ... };
 
 ## Related Documentation
 
-- [bp_cmd_developer_docs_outline.md](../../docs/meta/bp_cmd_developer_docs_outline.md) — Full `bp_cmd` API reference outline
+- [bp_cmd Patterns & Recipes](../../docs/api/bp_cmd_patterns.md) — Additional command implementation patterns
 - [new_mode_guide.md](new_mode_guide.md) — Implementing a new mode (setup, syntax handlers, modes.c)
 - [command_setup_migration_prompt.md](../../.github/prompts/command_setup_migration_prompt.md) — Migrating existing commands to `bp_cmd`
 - `src/commands/global/dummy.c` — Full reference implementation (copy this as a starting point)

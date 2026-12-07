@@ -35,21 +35,6 @@ docs/
 │   ├── hil_test_rig.md            — Hardware-in-the-loop test harness
 │   └── test_fixture_pipeline.md   — HIL pipeline architecture
 │
-├── analysis/                  ← One-off analysis reports & reviews
-│   ├── code_review.md                 — Copilot code review report
-│   ├── library_integration_plan.md    — Library integration roadmap
-│   ├── dead_code_analysis.md          — Dead/orphan code findings
-│   ├── args_parse_migration.md        — args_parse migration scratchpad
-│   ├── arg_has_arg_migration.md       — has_arg usage catalog
-│   ├── vt100_toolbar_analysis.md      — VT100/toolbar system analysis
-│   ├── vt100_toolbar_status.md        — Post-refactor toolbar status
-│   ├── device_evaluation_report.md    — Hardware evaluation findings
-│   └── translation_report.txt         — Unused translation entries
-│
-├── meta/                      ← Doc outlines and planning
-│   ├── developer_docs_outline.md      — Full docs structure plan
-│   └── bp_cmd_developer_docs_outline.md — bp_cmd docs plan
-│
 └── third_party_licenses/      ← License texts for bundled libraries
 ```
 

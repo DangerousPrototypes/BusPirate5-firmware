@@ -321,4 +321,3 @@ const bp_command_def_t dummy1_setup_def = {
 
 - [new_command_guide.md](new_command_guide.md) — step-by-step guide to creating a new command
 - [new_mode_guide.md](new_mode_guide.md) — step-by-step guide to creating a new protocol mode
-- [args_parse_migration.md](args_parse_migration.md) — migrating from legacy argument parsing to `bp_cmd`

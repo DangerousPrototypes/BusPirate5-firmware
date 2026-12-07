@@ -6,7 +6,7 @@
 
 ## Your Task
 
-Generate the remaining markdown documentation pages described in `docs/developer_docs_outline.md` for the Bus Pirate 5/6/7 firmware. Two pages already exist and are **approved** — do NOT recreate them. Use them as your style template. Read source code from the workspace to extract real struct definitions, function signatures, code excerpts, and examples.
+Generate missing firmware developer documentation using `skills/README.md` as the canonical index. Do not recreate completed guides. Read source code from the workspace to extract real struct definitions, function signatures, code excerpts, and examples.
 
 ---
 
@@ -14,15 +14,15 @@ Generate the remaining markdown documentation pages described in `docs/developer
 
 These two guides are finished, approved, and checked in. **Do not modify or regenerate them.** Use them only as style references:
 
-1. **`docs/new_command_guide.md`** — Step-by-step guide to implementing a new global or mode command. Uses code excerpts from `src/commands/global/dummy.c`. 10 numbered steps, tables for every struct/enum, checklist at the end, API quick reference section.
+1. **`skills/guides/new_command_guide.md`** — Step-by-step guide to implementing a new global or mode command. Uses code excerpts from `src/commands/global/dummy.c`. 10 numbered steps, tables for every struct/enum, checklist at the end, API quick reference section.
 
-2. **`docs/new_mode_guide.md`** — Step-by-step guide to implementing a new protocol mode. Uses code excerpts from `src/mode/dummy1.c`. 13 numbered steps, covers setup (dual-path interactive + CLI), syntax handlers, macros, periodic service, registration in `modes.c`, checklist at the end.
+2. **`skills/guides/new_mode_guide.md`** — Step-by-step guide to implementing a new protocol mode. Uses code excerpts from `src/mode/dummy1.c`. 13 numbered steps, covers setup (dual-path interactive + CLI), syntax handlers, macros, periodic service, registration in `modes.c`, checklist at the end.
 
 ---
 
 ## Style Rules (Match the Existing Guides)
 
-Read both `docs/new_command_guide.md` and `docs/new_mode_guide.md` in full before writing anything. Then follow these conventions exactly:
+Read both `skills/guides/new_command_guide.md` and `skills/guides/new_mode_guide.md` in full before writing anything. Then follow these conventions exactly:
 
 - **Title**: `# Topic Name` with a `> One-line description` blockquote beneath
 - **Separator**: `---` between the overview and the first section
@@ -33,18 +33,18 @@ Read both `docs/new_command_guide.md` and `docs/new_mode_guide.md` in full befor
 - **Cross-references**: Relative markdown links: `[other_doc.md](other_doc.md)`, source file references as inline code
 - **Checklist**: End how-to guides with a `## Checklist` section using `- [ ]` items
 - **Related Documentation**: End every page with a `## Related Documentation` section linking to relevant sibling docs and source files
-- **No migration content**: The outline includes migration material from `bp_cmd_developer_docs_outline.md`. Skip all of §10 (Migration Guide) and §11 (What's NOT Replaced). These are internal working documents, not developer docs.
+- **No migration content**: Do not recreate historical parser migration plans in new developer documentation.
 - **Concise**: These are reference docs for working developers, not tutorials. Be direct. Every sentence should teach something.
 
 ---
 
 ## Source Material
 
-You have three source documents to work from. Read them all before starting:
+Use the existing skill index and current source as the authority:
 
-1. **`docs/developer_docs_outline.md`** — The master outline defining all pages, their sections, and bullet points. This is your table of contents. Follow the section structure.
+1. **`skills/README.md`** — The canonical guide index.
 
-2. **`docs/bp_cmd_developer_docs_outline.md`** — Detailed outline for the `bp_cmd` framework (§3 in the master outline). Contains type descriptions, API signatures, pattern descriptions, and architectural notes. Use the non-migration sections (§1–9, §12) as source material for the `bp_cmd` reference pages.
+2. **`docs/api/`** — The current `bp_cmd`, system-config, and error-handling references.
 
 3. **The codebase itself** — Read the actual source files to extract real struct definitions, function signatures, code excerpts, and usage examples. Key files:
    - `src/lib/bp_args/bp_cmd.h` — All `bp_cmd` types and function declarations
@@ -82,7 +82,7 @@ Generate each page as a separate markdown file in `docs/`. Follow the priority o
 ### Tier 1 — Generate These First
 
 **File: `docs/bp_cmd_data_types.md`**
-- Source: `bp_cmd_developer_docs_outline.md` §3, plus `src/lib/bp_args/bp_cmd.h`
+- Source: `docs/api/bp_cmd_data_types.md` plus `src/lib/bp_args/bp_cmd.h`
 - Read `bp_cmd.h` and extract the actual struct definitions for: `bp_command_def_t`, `bp_command_opt_t`, `bp_command_positional_t`, `bp_val_constraint_t`, `bp_val_choice_t`, `bp_command_action_t`, `bp_action_delegate_t`, `bp_cmd_status_t`, `bp_arg_type_t`
 - For each type: show the real struct definition in a code block, then a field table explaining each field
 - Include the sentinel convention (`{ 0 }` termination for opts and positionals arrays)
@@ -90,7 +90,7 @@ Generate each page as a separate markdown file in `docs/`. Follow the priority o
 - Show real usage examples from `dummy.c`, `dummy1.c`, `hwuart.c`, `flash.c`, `ui_mode.c`
 
 **File: `docs/bp_cmd_parsing_api.md`**
-- Source: `bp_cmd_developer_docs_outline.md` §4 + §6, plus `src/lib/bp_args/bp_cmd.h`
+- Source: `docs/api/bp_cmd_parsing_api.md` plus `src/lib/bp_args/bp_cmd.h`
 - Read `bp_cmd.h` for the actual function declarations
 - Cover: action resolution, simple flag queries, simple positional queries, remainder access, constraint-aware resolution
 - Include the help system here (§6): `bp_cmd_help_check()`, `bp_cmd_help_show()`
@@ -155,17 +155,17 @@ Generate each page as a separate markdown file in `docs/`. Follow the priority o
 - Describe the data flow: USB ↔ Core 1 ↔ SPSC queues ↔ Core 0 ↔ protocol engine
 
 **File: `docs/bp_cmd_prompting.md`**
-- Source: `bp_cmd_developer_docs_outline.md` §5, plus `src/lib/bp_args/bp_cmd.c` (the `bp_cmd_prompt` function)
+- Source: `docs/api/bp_cmd_prompting.md` plus `src/lib/bp_args/bp_cmd.c`
 - Show the dual-path pattern with real examples from `hwuart.c` and `w_psu.c`
 - Cover: `BP_VAL_UINT32` prompts, `BP_VAL_CHOICE` prompts, saved config integration
 
 **File: `docs/bp_cmd_linenoise.md`**
-- Source: `bp_cmd_developer_docs_outline.md` §7, plus `src/lib/bp_args/bp_cmd_linenoise.c`
+- Source: `docs/api/bp_cmd_linenoise.md` plus `src/lib/bp_args/bp_cmd_linenoise.c`
 - Read the actual callback implementations
 - Cover: hint generation, tab completion, sub-definition awareness, `collect_defs()`
 
 **File: `docs/bp_cmd_patterns.md`**
-- Source: `bp_cmd_developer_docs_outline.md` §9
+- Source: `docs/api/bp_cmd_patterns.md`
 - For each pattern: name it, cite the example file, show a minimal code excerpt from that file
 - Read the actual source files: `monitor.c`, `w_psu.c`, `flash.c`, `ui_mode.c`, `hwuart.c`, `freq.c`, `pwm.c`
 - This should be a quick-reference "cookbook" page

@@ -699,7 +699,7 @@ Wire every function pointer in the `modes[]` array:
 
 ## Related Documentation
 
-- [bp_cmd_developer_docs_outline.md](../../docs/meta/bp_cmd_developer_docs_outline.md) — Full `bp_cmd` API reference outline
+- [bp_cmd Patterns & Recipes](../../docs/api/bp_cmd_patterns.md) — Additional dual-path and mode setup patterns
 - [mode_setup_migration_prompt.md](../../.github/prompts/mode_setup_migration_prompt.md) — Migrating existing modes to `bp_cmd`
 - [command_setup_migration_prompt.md](../../.github/prompts/command_setup_migration_prompt.md) — Migrating commands to `bp_cmd`
 - `src/mode/dummy1.c` — Full reference implementation (copy this as a starting point)

@@ -1,8 +1,3 @@
-+++
-weight = 90401
-title = 'bp_cmd Data Types'
-+++
-
 # bp_cmd Data Types
 
 > Developer reference for every type defined in `src/lib/bp_args/bp_cmd.h` — the unified command definition, parsing, and validation API.
@@ -319,5 +314,5 @@ const bp_command_def_t dummy1_setup_def = {
 
 ## Related Documentation
 
-- [new_command_guide.md](new_command_guide.md) — step-by-step guide to creating a new command
-- [new_mode_guide.md](new_mode_guide.md) — step-by-step guide to creating a new protocol mode
+- [new_command_guide.md](../../guides/new_command_guide.md) — step-by-step guide to creating a new command
+- [new_mode_guide.md](../../guides/new_mode_guide.md) — step-by-step guide to creating a new protocol mode

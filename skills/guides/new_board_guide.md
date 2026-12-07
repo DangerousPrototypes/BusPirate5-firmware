@@ -27,7 +27,7 @@ pirate.h  →  #include "platform/bpiX-revY.h"  +  #define BP_HW_* flags
 drivers (psu.c, lcd.c, storage.c, pullup.c, ...)  →  #if BP_HW_* conditional code
 ```
 
-High-level architecture background lives in [board_abstraction_guide.md](../../docs/architecture/board_abstraction_guide.md) — read it first; this guide is the hands-on checklist.
+High-level architecture background lives in [board_abstraction.md](../references/board_abstraction.md) — read it first; this guide is the hands-on checklist.
 
 ---
 
@@ -352,7 +352,7 @@ Output: `bus_pirate_X_revY.elf` / `.uf2` / `.bin` in the build directory (plus a
 
 ## Related Documentation
 
-- [Board Abstraction Guide](../../docs/architecture/board_abstraction_guide.md) — architecture rationale for the header cascade and `BP_HW_*` flags
+- [Board Abstraction Reference](../references/board_abstraction.md) — architecture rationale for the header cascade and `BP_HW_*` flags
 - [build_system_guide.md](build_system_guide.md) — platform selection, build targets, Docker environment
 - [bio_pin_guide.md](bio_pin_guide.md) — how BIO pins and buffers work at runtime
 - Source: [`src/pirate.h`](../../src/pirate.h), [`src/CMakeLists.txt`](../../src/CMakeLists.txt), [`CMakeLists.txt`](../../CMakeLists.txt)

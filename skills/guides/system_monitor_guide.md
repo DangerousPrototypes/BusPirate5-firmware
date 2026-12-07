@@ -159,6 +159,6 @@ by `psu_enable()`.
 ## Related Documentation
 
 - [bio_pin_guide.md](bio_pin_guide.md) — Pin voltage reading
-- [board_abstraction_guide.md](../../docs/architecture/board_abstraction_guide.md) — Platform-specific ADC config
-- [system_config_reference.md](../../docs/api/system_config_reference.md) — PSU state fields
+- [board_abstraction.md](../references/board_abstraction.md) — Platform-specific ADC config
+- [system_config.md](../references/system_config.md) — PSU state fields
 - Source: `src/system_monitor.h`, `src/system_monitor.c`, `src/pirate/amux.h`, `src/pirate/psu.h`

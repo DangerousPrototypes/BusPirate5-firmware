@@ -4,6 +4,8 @@
 
 > Rules for choosing variable scope, lifetime, and storage representation in firmware for the RP2040/RP2350.
 
+> **PR policy:** Avoidable global/static variables and multiple related persistent booleans that should be flag bits are rejectable defects. Reviewers must request revision, not accept them as harmless style differences.
+
 ---
 
 ## Overview
@@ -21,6 +23,12 @@ Choose storage in this order:
 5. Pack related persistent booleans into a flag word when it is clear and safe.
 
 Minimizing lifetime is usually more important than minimizing the source declaration's apparent size.
+
+## Related Guides
+
+- [dual_core_safety_guide.md](dual_core_safety_guide.md) — lifetime and synchronization across cores
+- [fullscreen_ui_guide.md](fullscreen_ui_guide.md) — stack versus shared-buffer arena choices
+- [storage_guide.md](storage_guide.md) — persistent configuration versus runtime state
 
 ## Prefer the Narrowest Scope
 
@@ -243,6 +251,21 @@ Before adding any global or `static` variable, answer:
 10. Did the map file or size report show an unacceptable SRAM increase?
 
 Do not make unrelated data global only so multiple functions can avoid an extra pointer parameter. Pass the state pointer explicitly unless the state truly represents process-wide system state.
+
+## Pull Request Review Checklist
+
+For every new global, `static`, or persistent-looking declaration:
+
+- [ ] The guide's storage-order decision was applied.
+- [ ] The value cannot be caller-local, a parameter, or part of an existing caller-owned context.
+- [ ] A function-scope `static` is not being used to hide persistent state.
+- [ ] A large local is not being placed in a non-returning `main()`/loop to conceal its lifetime.
+- [ ] The owning subsystem, reset path, and cross-core/ISR access are explicit.
+- [ ] Multiple persistent booleans were evaluated for a packed flag word.
+- [ ] Large structures are passed by pointer, with `const` when read-only.
+- [ ] The change was reviewed against `.bss`, `.data`, and peak stack use.
+
+Reviewers should leave a blocking comment whenever this checklist exposes avoidable persistent state. "It works" and "the compiler may optimize it" are not sufficient justifications.
 
 ## Validation
 

@@ -1,8 +1,3 @@
-+++
-weight = 90405
-title = 'bp_cmd Patterns & Recipes'
-+++
-
 # bp_cmd Patterns & Recipes
 
 > Quick-reference cookbook of common `bp_cmd` patterns found in the Bus Pirate firmware.
@@ -204,8 +199,8 @@ const bp_command_def_t psucmd_disable_def = {
 
 ## Related Documentation
 
-- [new_command_guide.md](new_command_guide.md) — Full command implementation guide
-- [new_mode_guide.md](new_mode_guide.md) — Full mode implementation guide
-- [bp_cmd_data_types.md](bp_cmd_data_types.md) — Type reference
-- [bp_cmd_parsing_api.md](bp_cmd_parsing_api.md) — API reference
-- [bp_cmd_prompting.md](bp_cmd_prompting.md) — Prompting details
+- [new_command_guide.md](../../guides/new_command_guide.md) — Full command implementation guide
+- [new_mode_guide.md](../../guides/new_mode_guide.md) — Full mode implementation guide
+- [data_types.md](data_types.md) — Type reference
+- [parsing_api.md](parsing_api.md) — API reference
+- [prompting.md](prompting.md) — Prompting details

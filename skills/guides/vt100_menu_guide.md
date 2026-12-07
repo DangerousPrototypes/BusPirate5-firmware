@@ -4,6 +4,8 @@
 > Reference implementation: `src/commands/global/menu_demo.c` — self-contained, compilable demo  
 > Framework source: `src/lib/vt100_menu/vt100_menu.h`, `src/lib/vt100_menu/vt100_menu.c`
 
+Use [vt100_keys_guide.md](vt100_keys_guide.md) as the source of truth for key decoding and pushback. New menu integrations must use `VT100_KEY_*`, not another private key enum.
+
 ---
 
 ## Overview
@@ -217,26 +219,15 @@ static void my_menu_repaint(void) {
 
 ## Step 6: Key Pushback (For Key Passthrough)
 
-When the user presses a non-menu key (e.g. Ctrl-Q) while the menu is open, the framework closes and returns `MENU_RESULT_PASSTHROUGH` with the key in `state.unhandled_key`. To make that key reach your normal key handler, add a one-key pushback to your `read_key()`:
+When the user presses a non-menu key (e.g. Ctrl-Q) while the menu is open, the framework closes and returns `MENU_RESULT_PASSTHROUGH` with the key in `state.unhandled_key`. Push it back through the decoder:
 
 ```c
-static int read_key_pushback = -1;
-
-void read_key_unget(int key) {
-    read_key_pushback = key;
-}
-
-int read_key(void) {
-    if (read_key_pushback >= 0) {
-        int k = read_key_pushback;
-        read_key_pushback = -1;
-        return k;
-    }
-    /* ... normal key reading ... */
+if (action == MENU_RESULT_PASSTHROUGH && menu_state.unhandled_key) {
+    ui_app_unget_key(&app, menu_state.unhandled_key);
 }
 ```
 
-This is zero-overhead on the normal path — `-1` is checked once and skipped.
+If the app does not use `ui_app`, call `vt100_key_unget()` on its `vt100_key_state_t` directly.
 
 ---
 
@@ -257,15 +248,6 @@ int my_app_run(const char* filename) {
         my_menu_read_key,
         my_menu_write);
 
-    /* Override key codes for your app's enum values */
-    menu_state.key_up    = MY_KEY_UP;
-    menu_state.key_down  = MY_KEY_DOWN;
-    menu_state.key_left  = MY_KEY_LEFT;
-    menu_state.key_right = MY_KEY_RIGHT;
-    menu_state.key_enter = MY_KEY_ENTER;
-    menu_state.key_esc   = MY_KEY_ESC;
-    menu_state.key_f10   = MY_KEY_F10;
-
     /* Set optional callbacks */
     menu_state.repaint   = my_menu_repaint;
 
@@ -273,39 +255,15 @@ int my_app_run(const char* filename) {
 }
 ```
 
-### Why Key Codes Are Runtime Fields
+### Legacy Key Overrides
 
-Each app defines its own `enum` for arrow/enter/escape key codes, and those values may differ between apps. Since `vt100_menu.c` is a separate translation unit, `#define` overrides in the caller's `.c` file don't propagate. The runtime `state->key_*` fields solve this cleanly — set them once after `vt100_menu_init()`. See `menu_demo.c` Step 7 for the exact pattern.
+The `key_*` runtime fields and `VT100_MENU_KEY_*` macros remain for legacy consumers whose key enums cannot use `VT100_KEY_*` directly. Do not set them in new code; initialize `vt100_menu` after connecting its reader to `vt100_keys`.
 
 ---
 
-## Step 8: Add F10 Key Decoding
+## Step 8: Decode F10
 
-Your app's key decoder needs to recognise F10 (ESC[21~). This is a two-digit CSI sequence:
-
-```c
-/* Inside your read_key() escape sequence handler, after reading seq[2]: */
-} else if (seq[2] >= '0' && seq[2] <= '9') {
-    /* Two-digit CSI: ESC [ N N ~ (e.g. F10 = ESC[21~) */
-    char seq3;
-    if (read_byte(&seq3) == 0) return KEY_ESC;
-    if (seq3 == '~') {
-        int code = (seq[1] - '0') * 10 + (seq[2] - '0');
-        switch (code) {
-        case 21: return KEY_F10;
-        }
-    }
-}
-```
-
-Also add `KEY_F10` to your key enum:
-
-```c
-enum key_codes {
-    /* ... existing keys ... */
-    KEY_F10,            /* ESC[21~ */
-};
-```
+Use `ui_app_read_key()` or `vt100_key_read()`; both return `VT100_KEY_F10` for the supported F10 terminal sequence. Do not add a menu-specific CSI parser.
 
 ---
 
@@ -315,7 +273,7 @@ Flag the menu as pending — don't call `vt100_menu_run()` directly from the key
 
 ```c
 /* In your keypress handler, inside MODE_NORMAL: */
-case KEY_F10: editor->menu_pending = true; return;
+case VT100_KEY_F10: editor->menu_pending = true; return;
 ```
 
 ---
@@ -345,7 +303,7 @@ while (1) {
         if (action > 0) {
             my_menu_dispatch(editor, action);
         } else if (action == MENU_RESULT_PASSTHROUGH && menu_state.unhandled_key) {
-            read_key_unget(menu_state.unhandled_key);
+            ui_app_unget_key(&app, menu_state.unhandled_key);
         }
         clear_screen();
         /* continue to top of loop for full redraw */
@@ -548,10 +506,7 @@ static void my_repaint(void) { refresh_screen(); }
 /* In your main loop setup: */
 vt100_menu_state_t ms;
 vt100_menu_init(&ms, menus, 1, 1, cols, rows, my_read_key, my_write);
-ms.key_up = KEY_UP; ms.key_down = KEY_DOWN;
-ms.key_left = KEY_LEFT; ms.key_right = KEY_RIGHT;
-ms.key_enter = KEY_ENTER; ms.key_esc = KEY_ESC;
-ms.key_f10 = KEY_F10; ms.repaint = my_repaint;
+ms.repaint = my_repaint;
 
 /* In your main loop: */
 refresh_screen();
@@ -562,7 +517,7 @@ if (menu_pending) {
     int a = vt100_menu_run(&ms);
     if (a == ACT_SAVE) save();
     else if (a == ACT_QUIT) exit(0);
-    else if (a == MENU_RESULT_PASSTHROUGH) read_key_unget(ms.unhandled_key);
+    else if (a == MENU_RESULT_PASSTHROUGH) vt100_key_unget(&key_state, ms.unhandled_key);
     clear_screen();
 }
 ```

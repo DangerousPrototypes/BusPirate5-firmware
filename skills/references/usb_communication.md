@@ -1,8 +1,3 @@
-+++
-weight = 90413
-title = 'USB & Communication'
-+++
-
 # USB & Communication
 
 > Developer guide to USB interfaces, FIFO queues, and data flow between cores on Bus Pirate.
@@ -155,6 +150,6 @@ RTT input feeds into `rx_fifo` alongside USB input, so the command processor han
 
 ## Related Documentation
 
-- [dual_core_guide.md](dual_core_guide.md) — SPSC queue design and memory barriers
-- [binary_mode_guide.md](binary_mode_guide.md) — Binary mode implementation
+- [dual_core.md](dual_core.md) — SPSC queue design and memory barriers
+- [binary_mode_guide.md](../guides/binary_mode_guide.md) — Binary mode implementation
 - Source: `src/usb_rx.h`, `src/usb_tx.h`, `src/spsc_queue.h`

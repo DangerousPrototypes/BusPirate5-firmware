@@ -361,5 +361,5 @@ for (int pio_index = 0; pio_index < NUM_PIOS; pio_index++) {
 - [bio_pin_guide.md](bio_pin_guide.md) — BIO pin claiming, buffer direction, `bio2bufiopin[]`/`bio2bufdirpin[]`
 - [new_mode_guide.md](new_mode_guide.md) — Mode `setup_exc`/`cleanup` lifecycle that hosts PIO init/teardown
 - [build_system_guide.md](build_system_guide.md) — CMake targets and per-revision build loop
-- [dual_core_guide.md](../../docs/architecture/dual_core_guide.md) — Core split (RGB/LCD on core 1)
+- [dual_core.md](../references/dual_core.md) — Core split (RGB/LCD on core 1)
 - Source: [`src/pio_config.h`](../../src/pio_config.h), [`src/pirate.h`](../../src/pirate.h) (PIO allocation), [`src/pirate/ws2812.pio`](../../src/pirate/ws2812.pio), [`src/mode/hwled.c`](../../src/mode/hwled.c), [`src/pirate/hw1wire_pio.c`](../../src/pirate/hw1wire_pio.c), [`src/binmode/logicanalyzer.c`](../../src/binmode/logicanalyzer.c)

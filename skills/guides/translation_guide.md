@@ -207,5 +207,5 @@ For non-English languages, the generated `.h` file has the same structure but wi
 
 - [new_command_guide.md](new_command_guide.md) — Adding new commands to Bus Pirate
 - [new_mode_guide.md](new_mode_guide.md) — Adding new protocol modes
-- [bp_cmd_data_types.md](../../docs/api/bp_cmd_data_types.md) — Command data types and constraints
+- [bp_cmd Data Types](../references/bp_cmd/data_types.md) — Command data types and constraints
 - Source: [`src/translation/base.h`](../../src/translation/base.h), [`src/translation/en-us.h`](../../src/translation/en-us.h), [`src/translation/base.c`](../../src/translation/base.c), [`check_translations.py`](../../tools/check_translations.py)

@@ -207,6 +207,6 @@ meaningful reading. See `src/pirate/amux.h` for the full AMUX API.
 ## Related Documentation
 
 - [new_mode_guide.md](new_mode_guide.md) — Step 5: Hardware Setup and Cleanup
-- [board_abstraction_guide.md](../../docs/architecture/board_abstraction_guide.md) — Platform-specific pin mappings
-- [system_config_reference.md](../../docs/api/system_config_reference.md) — Global configuration and pin tracking
+- [board_abstraction.md](../references/board_abstraction.md) — Platform-specific pin mappings
+- [system_config.md](../references/system_config.md) — Global configuration and pin tracking
 - Source: [`src/pirate/bio.h`](../../src/pirate/bio.h), [`src/pirate/bio.c`](../../src/pirate/bio.c), [`src/platform/bpi5-rev10.h`](../../src/platform/bpi5-rev10.h)

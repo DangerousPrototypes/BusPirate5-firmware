@@ -207,9 +207,7 @@ Because `FATAL`-level messages bypass all category filters, assertion output alw
 
 ## Hardware-in-the-Loop Verification
 
-For verifying firmware *behavior* (rather than tracing code), the repo includes a Python/pytest HIL rig — see [`docs/testing/hil_test_rig.md`](../../docs/testing/hil_test_rig.md). In brief: the Bus Pirate exposes three USB interfaces (CDC 0 terminal, CDC 1 BPIO2 binary, MSC storage); the rig drives the terminal with VT100 parsing and prompt detection, can flash a `.uf2` first (`pytest tests/hil/ -v --uf2 build/src/bus_pirate5_rev10.uf2`), and asserts on command output.
-
-The full build → bootloader → flash → test pipeline (including entering the bootloader programmatically via the BPIO2 `hardware_bootloader` command) is described in [`docs/testing/test_fixture_pipeline.md`](../../docs/testing/test_fixture_pipeline.md).
+For verifying firmware behavior rather than tracing code, use the checked-in host tests under [`tests/`](../../tests/), then validate hardware-dependent behavior on-device through the terminal and BPIO2 interfaces.
 
 For hardware-independent logic, host-side unit tests run on the PC with stubs from `tests/stubs/`:
 
@@ -217,7 +215,7 @@ For hardware-independent logic, host-side unit tests run on the PC with stubs fr
 cd tests && ./test_spsc_queue.sh
 ```
 
-See [`docs/testing/testing_guide.md`](../../docs/testing/testing_guide.md).
+See [host_testing_guide.md](host_testing_guide.md).
 
 ---
 
@@ -227,7 +225,7 @@ See [`docs/testing/testing_guide.md`](../../docs/testing/testing_guide.md).
 - **RTT** — needs physical SWD access and OpenOCD; RP2350 boards require pre-release OpenOCD 0.12.0+dev; 1 KB up-buffer can drop data in bursts; output filtered by category/level tables in `debug_rtt.c`.
 - **Debug UART** — TX-only by design intent, must be pre-enabled in `bpconfig.bp`, occupies IO pins that modes may want.
 - **HardFault handler** — visual-only (red blink); no register/stack dump, so pair it with RTT or a debugger for root cause.
-- **HIL rig** — black-box: verifies terminal/BPIO2 behavior, not internal state; requires a physical device.
+- **On-device verification** — verifies observable terminal/BPIO2 behavior, not internal state; requires a physical device.
 - **Host unit tests** — only cover code with no hardware dependencies (currently the SPSC queue and similar pure logic).
 
 ---
@@ -235,8 +233,6 @@ See [`docs/testing/testing_guide.md`](../../docs/testing/testing_guide.md).
 ## Related Documentation
 
 - [rtt_debugging.md](../../hacks/rtt_debugging.md) — Full RTT + OpenOCD walkthrough (source of the shell scripts above)
-- [hil_test_rig.md](../../docs/testing/hil_test_rig.md) — Hardware-in-the-loop pytest rig
-- [test_fixture_pipeline.md](../../docs/testing/test_fixture_pipeline.md) — Build → flash → test pipeline design
-- [testing_guide.md](../../docs/testing/testing_guide.md) — Host-side unit testing
+- [host_testing_guide.md](host_testing_guide.md) — Host-side unit testing
 - [build_system_guide.md](build_system_guide.md) — Build targets and output files (`.elf`/`.uf2`/`.bin`)
 - Source: `src/debug_rtt.h`, `src/debug_rtt.c`, `src/debug_uart.c`, `src/usb_rx.c`, `src/pirate/hardfault.c`, `src/commands/global/cmd_mcu.c`, [`src/lib/rtt/`](../../src/lib/rtt/README.md) (SEGGER RTT library)

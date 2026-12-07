@@ -27,6 +27,13 @@ The toolbar system provides:
 
 Most new toolbars should use the **Core1 path** — it avoids interleaving with command output and provides flicker-free updates.
 
+## Read First
+
+- [dual_core_safety_guide.md](dual_core_safety_guide.md) — Core ownership, TX restrictions, and locks
+- [dual_core.md](../references/dual_core.md) — queue architecture and memory ordering
+- [usb_communication.md](../references/usb_communication.md) — TX FIFO and terminal output paths
+- [vt100_keys_guide.md](vt100_keys_guide.md) — only if the toolbar is focusable
+
 ### How the Core1 Path Works
 
 1. The LCD tick fires on Core1 every ~100ms
@@ -687,6 +694,7 @@ static bool my_handle_key(toolbar_t* tb, int key) {
 - Return `false` if the key is unrecognized (currently ignored — reserved for future chaining)
 - You do NOT need to handle TAB, ESC, or Ctrl+C — those are intercepted by the focus state machine before reaching your callback
 - Include `#include "lib/vt100_keys/vt100_keys.h"` for `VT100_KEY_*` constants
+- Read [vt100_keys_guide.md](vt100_keys_guide.md) for key decoding, pushback, and RX FIFO focus rules.
 
 #### Focus Indicator
 

@@ -1,8 +1,3 @@
-+++
-weight = 90404
-title = 'bp_cmd Linenoise Integration'
-+++
-
 # bp_cmd Linenoise Integration
 
 > Developer reference for hint generation and tab-completion bridging between `bp_cmd` and the linenoise line-editing library.
@@ -172,7 +167,7 @@ When a command uses `bp_action_delegate_t` with `def_for_verb()`, the hint/compl
 
 ## Related Documentation
 
-- [bp_cmd_data_types.md](bp_cmd_data_types.md) — `bp_action_delegate_t` details
-- [bp_cmd_parsing_api.md](bp_cmd_parsing_api.md) — API reference
-- [new_command_guide.md](new_command_guide.md) — Command registration
+- [data_types.md](data_types.md) — `bp_action_delegate_t` details
+- [parsing_api.md](parsing_api.md) — API reference
+- [new_command_guide.md](../../guides/new_command_guide.md) — Command registration
 - Source: `src/lib/bp_args/bp_cmd_linenoise.c`, `src/lib/bp_args/bp_cmd.h`

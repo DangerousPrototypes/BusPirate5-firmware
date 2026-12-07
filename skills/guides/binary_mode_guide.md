@@ -239,6 +239,6 @@ Flash the resulting `.uf2` file and verify your mode appears in the binary mode 
 
 ## Related Documentation
 
-- [usb_communication_guide.md](../../docs/architecture/usb_communication_guide.md) — USB RX/TX APIs
+- [usb_communication.md](../references/usb_communication.md) — USB RX/TX APIs
 - [new_command_guide.md](new_command_guide.md) — Global command guide
 - Source: `src/binmode/binmodes.h`, `src/binmode/binmodes.c`, `src/binmode/sump.c`

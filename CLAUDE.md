@@ -79,11 +79,25 @@ Modes enabled via `#define BP_USE_*` in `src/pirate.h` (e.g., `BP_USE_HW1WIRE`, 
 - Copyright notices required on new files; modifications need "Modified by" annotation
 - 3rd-party code: MIT preferred, document in `docs/licenses.md`, save license to `docs/third_party_licenses/`
 
-## LLM Skills
+## Mandatory Embedded-Memory Rules
 
-Step-by-step repository guides for AI agents live in `skills/` (start with `skills/README.md`). Before working on a command, mode, toolbar, display, translation, board, storage, binary protocol, terminal capture, embedded memory, testing, debugging, or related subsystem, read the matching guide in `skills/guides/`.
+Read `skills/guides/embedded_memory_guide.md` before declaring global, file-scope `static`, function-scope `static`, or large stack storage.
 
-`AGENTS.md` is the shared entry point for Claude, MAI-2, Copilot, and other coding agents. Treat the `skills/README.md` guide table as the canonical index; do not look for these skills under the old `docs/guides/` path.
+- Use stack-local automatic variables when the value only lives for the calling function.
+- Do not introduce global/`static` variables for convenience. Avoidable persistent state is a PR rejection criterion.
+- Keep large objects off deep stacks; review individual locals over roughly 512 bytes and pass large data by pointer.
+- Pack related persistent boolean state into named bits in a `uint32_t` flag word. Multiple persistent booleans that should be flags are a PR rejection criterion.
+- Persistent state must have a clear lifetime, owner, reset path, and cross-core/ISR synchronization plan.
+
+## Skills and References
+
+Before working on a covered subsystem:
+
+1. Read `skills/README.md`.
+2. Read every matching workflow guide in `skills/guides/`.
+3. Consult exact API and architecture details in `skills/references/`.
+
+`AGENTS.md` is the shared entry point for Claude, MAI-2, Copilot, and other coding agents. Do not use retired `docs/analysis/`, `docs/meta/`, `docs/api/`, `docs/architecture/`, or `docs/guides/*_guide.md` paths.
 
 ## User Documentation
 

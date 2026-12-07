@@ -1,8 +1,3 @@
-+++
-weight = 90403
-title = 'bp_cmd Interactive Prompting'
-+++
-
 # bp_cmd Interactive Prompting
 
 > Developer reference for driving interactive prompts via `bp_cmd_prompt()` and the dual-path (CLI / interactive) pattern.
@@ -154,9 +149,9 @@ Modes combine `bp_cmd_prompt()` with the storage subsystem so users can reuse pr
 
 ## Related Documentation
 
-- [new_mode_guide.md](new_mode_guide.md) — Step 4: The Setup Function
-- [new_command_guide.md](new_command_guide.md) — Step 7f: Interactive Prompt Fallback
-- [bp_cmd_data_types.md](bp_cmd_data_types.md) — Constraint types
-- [bp_cmd_parsing_api.md](bp_cmd_parsing_api.md) — Parsing functions
-- [storage_guide.md](storage_guide.md) — Saved settings
+- [new_mode_guide.md](../../guides/new_mode_guide.md) — Step 4: The Setup Function
+- [new_command_guide.md](../../guides/new_command_guide.md) — Step 7f: Interactive Prompt Fallback
+- [data_types.md](data_types.md) — Constraint types
+- [parsing_api.md](parsing_api.md) — Parsing functions
+- [storage_guide.md](../../guides/storage_guide.md) — Saved settings
 - Source: `src/lib/bp_args/bp_cmd.h`, `src/mode/hwuart.c`, `src/commands/global/w_psu.c`

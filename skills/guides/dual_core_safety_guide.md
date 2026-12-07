@@ -16,12 +16,19 @@ directly.
 
 This guide is the distilled *rules* checklist. For the architecture background
 (queue internals, memory-barrier theory, data flow), read
-[dual_core_guide.md](../../docs/architecture/dual_core_guide.md) first and treat
+[dual_core.md](../references/dual_core.md) first and treat
 this file as the "what am I allowed to do" companion.
 
 The single most important rule: **almost all feature/command/mode code you write
 runs on Core 0.** Core 1's loop is fixed in `src/pirate.c`; you rarely add code
 there. Your job is to touch shared resources correctly from Core 0.
+
+## Related Guides
+
+- [new_toolbar_guide.md](new_toolbar_guide.md) — Core 1 toolbar implementation
+- [fullscreen_ui_guide.md](fullscreen_ui_guide.md) — Core 0 terminal UI and lifecycle
+- [embedded_memory_guide.md](embedded_memory_guide.md) — storage lifetime and shared buffers
+- [usb_communication.md](../references/usb_communication.md) — RX/TX paths and queues
 
 ---
 
@@ -311,7 +318,7 @@ global read by both cores. Core 0 writes most fields; Core 1 reads flags like
 
 ## Related Documentation
 
-- [dual_core_guide.md](../../docs/architecture/dual_core_guide.md) — architecture, queue internals, memory barriers, data flow
+- [dual_core.md](../references/dual_core.md) — architecture, queue internals, memory barriers, data flow
 - [bio_pin_guide.md](bio_pin_guide.md) — pin ownership (Core 0 claims pins)
 - [new_command_guide.md](new_command_guide.md) — command handlers (run on Core 0)
 - Source: [`src/pirate.c`](../../src/pirate.c), [`src/spsc_queue.h`](../../src/spsc_queue.h), [`src/pirate/intercore_helpers.h`](../../src/pirate/intercore_helpers.h), [`src/usb_rx.c`](../../src/usb_rx.c), [`src/usb_tx.c`](../../src/usb_tx.c), [`src/pirate/storage.c`](../../src/pirate/storage.c), [`src/debug_rtt.h`](../../src/debug_rtt.h)

@@ -252,13 +252,13 @@ The host-side tooling is **not in this repo**. `hacks/flatpy/readme.md` states:
 To keep the client in sync after a schema change:
 
 1. Copy the updated `bpio.fbs` to the client repo — the schema file is the contract; firmware and client **must** be generated from the same (or an append-compatible) revision.
-2. Regenerate Python bindings with Google's `flatc` (per `docs/testing/test_fixture_pipeline.md`):
+2. Regenerate Python bindings with Google's `flatc`.
 
    ```bash
    flatc --python bpio.fbs    # produces bpio/ Python package
    ```
 
-3. The client wire protocol mirrors the firmware (see `docs/testing/hil_test_rig.md`): build `RequestPacket` → COBS-encode → append `0x00` → write to the second CDC port; read until `0x00` → COBS-decode → parse `ResponsePacket`.
+3. The client wire protocol mirrors the firmware: build `RequestPacket` → COBS-encode → append `0x00` → write to the second CDC port; read until `0x00` → COBS-decode → parse `ResponsePacket`.
 4. If the firmware now *requires* the new field/table, have the client send `minimum_version_minor` matching the new minor version so old firmware rejects the request cleanly instead of misbehaving.
 
 Because fields are append-only, an updated client talking to old firmware simply gets defaults back — never repurpose this for breaking changes.
@@ -277,7 +277,7 @@ Flash the `.uf2`, then:
 1. Start BPIO with the `binmode` command on the terminal (CDC 0) and select *BPIO2 flatbuffer interface*. It does not lock the terminal (`lock_terminal = false`), so the terminal stays usable for debug output.
 2. Enable protocol tracing: `bpio_debug` is driven by `system_config.bpio_debug_enable` and prints `[BPIO]`, `[Data Request]`, `[Config Request]` traces to CDC 0 while you exercise the binary interface on CDC 1.
 3. From the host, run the Python client against the second serial port (e.g. `/dev/ttyACM1`) and exercise the new field/request. A `StatusRequest` round trip is the quickest smoke test.
-4. For automated coverage, see the HIL fixtures in `docs/testing/hil_test_rig.md` (`test_bpio_status_query`, `test_mode_change_via_bpio`, etc.).
+4. Add host or on-device coverage for the request/response behavior, including mode changes and status queries.
 
 ---
 
@@ -305,7 +305,5 @@ Flash the `.uf2`, then:
 
 - [binary_mode_guide.md](binary_mode_guide.md) — Binary mode lifecycle and registration
 - [new_mode_guide.md](new_mode_guide.md) — Adding protocol modes (prerequisite for new `bpio_handler`s)
-- [../../docs/testing/hil_test_rig.md](../../docs/testing/hil_test_rig.md) — BPIO2 Python client and HIL tests
-- [../../docs/testing/test_fixture_pipeline.md](../../docs/testing/test_fixture_pipeline.md) — Client wire-protocol details, `flatc --python`
 - Schema: [`bpio.fbs`](../../bpio.fbs); dispatcher: `src/binmode/bpio.c`; shared structs: `src/binmode/bpio_transactions.h`, `src/pirate.h` (`bpio_mode_configuration_t`)
 - Python tooling repo: [BusPirate-BPIO2-flatbuffer-interface](https://github.com/DangerousPrototypes/BusPirate-BPIO2-flatbuffer-interface)

@@ -1,8 +1,3 @@
-+++
-weight = 90414
-title = 'system_config Reference'
-+++
-
 # system_config Reference
 
 > Global runtime configuration struct holding all Bus Pirate settings, state, and pin assignments.
@@ -59,7 +54,7 @@ Pin 0 is initialized to `BP_PIN_VREF` and pin 9 to `BP_PIN_GROUND`. All other pi
 |-------|------|---------|---------|
 | `error` | `uint8_t` | `0` | Error flag for command chaining |
 
-Set `system_config.error = true` in error paths to signal the command dispatcher. The syntax engine uses this flag to evaluate chained operators (`;`, `||`, `&&`). See [error_handling_reference.md](error_handling_reference.md) for conventions.
+Set `system_config.error = true` in error paths to signal the command dispatcher. The syntax engine uses this flag to evaluate chained operators (`;`, `||`, `&&`). See [error_handling.md](error_handling.md) for conventions.
 
 ---
 
@@ -106,7 +101,7 @@ The `led_effect` / `led_effect_as_uint32` union allows the LED effect enum to be
 | `storage_fat_type` | `uint8_t` | `5` | FAT filesystem type (12/16/32) |
 | `storage_size` | `float` | `0` | Storage size in MB |
 
-See [storage_guide.md](storage_guide.md) for details on storage initialization and error codes.
+See [storage_guide.md](../guides/storage_guide.md) for details on storage initialization and error codes.
 
 ---
 
@@ -208,7 +203,7 @@ system_set_active(false, bio_pin, &system_config.pwm_active);
 
 ## Related Documentation
 
-- [bio_pin_guide.md](bio_pin_guide.md) — Pin claiming and BIO pin abstraction
-- [error_handling_reference.md](error_handling_reference.md) — Error flag conventions and command chaining
-- [storage_guide.md](storage_guide.md) — Storage subsystem and mount error codes
-- Source: [`src/system_config.h`](../src/system_config.h), [`src/system_config.c`](../src/system_config.c)
+- [bio_pin_guide.md](../guides/bio_pin_guide.md) — Pin claiming and BIO pin abstraction
+- [error_handling.md](error_handling.md) — Error flag conventions and command chaining
+- [storage_guide.md](../guides/storage_guide.md) — Storage subsystem and mount error codes
+- Source: [`src/system_config.h`](../../src/system_config.h), [`src/system_config.c`](../../src/system_config.c)

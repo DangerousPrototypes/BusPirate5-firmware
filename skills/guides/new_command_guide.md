@@ -35,6 +35,14 @@ The `bp_command_def_t` struct drives **five** concerns from a single definition:
 4. **Interactive prompting** — fallback wizard when args are missing
 5. **Linenoise hints & tab-completion** — ghost text and `<Tab>` suggestions
 
+## Read First
+
+- [bp_cmd Reference](../references/bp_cmd/README.md) — canonical types and API details
+- [bp_cmd Patterns](../references/bp_cmd/patterns.md) — choose a known command shape
+- [error_handling.md](../references/error_handling.md) — command error signaling
+
+Read this guide for the registration and implementation sequence. Read the reference pages when exact function signatures or type fields are needed.
+
 ---
 
 ## File Structure
@@ -553,41 +561,9 @@ commands/uart/mycmd.c
 
 ---
 
-## Parsing API Quick Reference
+## Parsing Reference
 
-### Simple Queries (No Validation)
-
-| Function | Returns | Purpose |
-|----------|---------|---------|
-| `bp_cmd_find_flag(def, 'e')` | `bool` | Is flag present? (boolean switch) |
-| `bp_cmd_get_uint32(def, 'n', &val)` | `bool` | Parse flag value as uint32 |
-| `bp_cmd_get_int32(def, 'n', &val)` | `bool` | Parse flag value as int32 |
-| `bp_cmd_get_float(def, 'f', &val)` | `bool` | Parse flag value as float |
-| `bp_cmd_get_string(def, 'f', buf, len)` | `bool` | Copy flag value as string |
-| `bp_cmd_get_positional_string(def, pos, buf, len)` | `bool` | Positional arg as string |
-| `bp_cmd_get_positional_uint32(def, pos, &val)` | `bool` | Positional arg as uint32 |
-| `bp_cmd_get_remainder(def, &ptr, &len)` | `bool` | Raw text after command name |
-
-### Constraint-Aware (Validates + Provides Defaults)
-
-| Function | Returns | Purpose |
-|----------|---------|---------|
-| `bp_cmd_flag(def, 'u', &out)` | `bp_cmd_status_t` | Parse + validate flag with constraint |
-| `bp_cmd_positional(def, pos, &out)` | `bp_cmd_status_t` | Parse + validate positional with constraint |
-| `bp_cmd_prompt(constraint, &out)` | `bp_cmd_status_t` | Interactive prompt from constraint |
-
-### Action Resolution
-
-| Function | Returns | Purpose |
-|----------|---------|---------|
-| `bp_cmd_get_action(def, &action)` | `bool` | Match first non-flag token to actions array |
-
-### Help
-
-| Function | Returns | Purpose |
-|----------|---------|---------|
-| `bp_cmd_help_check(def, help_flag)` | `bool` | Show help if `-h`, return `true` if displayed |
-| `bp_cmd_help_show(def)` | `void` | Unconditional help display |
+Use [bp_cmd Parsing API](../references/bp_cmd/parsing_api.md) for the exact signatures, return values, help behavior, and simple versus constraint-aware query rules. Keep this guide focused on command registration and handler structure.
 
 ### Status Codes
 
@@ -673,8 +649,8 @@ const bp_command_def_t psu_disable_def = { .name="w", ... };
 
 ## Related Documentation
 
-- [bp_cmd Patterns & Recipes](../../docs/api/bp_cmd_patterns.md) — Additional command implementation patterns
+- [bp_cmd Patterns & Recipes](../references/bp_cmd/patterns.md) — Additional command implementation patterns
+- [error_handling.md](../references/error_handling.md) — Command failure and chaining semantics
 - [new_mode_guide.md](new_mode_guide.md) — Implementing a new mode (setup, syntax handlers, modes.c)
-- [command_setup_migration_prompt.md](../../.github/prompts/command_setup_migration_prompt.md) — Migrating existing commands to `bp_cmd`
 - `src/commands/global/dummy.c` — Full reference implementation (copy this as a starting point)
 - `src/mode/hwuart.c` — Real-world mode with mode commands (bridge, monitor, glitch)

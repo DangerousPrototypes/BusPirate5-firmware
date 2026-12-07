@@ -1,8 +1,3 @@
-+++
-weight = 90416
-title = 'Error Handling Conventions'
-+++
-
 # Error Handling Conventions
 
 > Quick reference for error signaling patterns used across the Bus Pirate firmware.
@@ -141,8 +136,8 @@ uint32_t mymode_setup(void) {
 
 ## Related Documentation
 
-- [syntax_bytecode_guide.md](syntax_bytecode_guide.md) — SERR codes in pipeline
-- [bp_cmd_parsing_api.md](bp_cmd_parsing_api.md) — bp_cmd_status_t details
-- [system_config_reference.md](system_config_reference.md) — `system_config.error`
-- [storage_guide.md](storage_guide.md) — FRESULT codes
+- [syntax_bytecode.md](syntax_bytecode.md) — SERR codes in pipeline
+- [bp_cmd Parsing API](bp_cmd/parsing_api.md) — `bp_cmd_status_t` details
+- [system_config.md](system_config.md) — `system_config.error`
+- [storage_guide.md](../guides/storage_guide.md) — FRESULT codes
 - Source: `src/bytecode.h`, `src/lib/bp_args/bp_cmd.h`, `src/system_config.h`

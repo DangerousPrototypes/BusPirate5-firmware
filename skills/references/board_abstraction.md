@@ -1,8 +1,3 @@
-+++
-weight = 90409
-title = 'Board Abstraction & Platform Porting'
-+++
-
 # Board Abstraction & Platform Porting
 
 > How Bus Pirate firmware maps hardware variants through a header cascade, feature flags, and per-board pin definitions.
@@ -170,6 +165,6 @@ Board headers live in `src/boards/` and configure the Pico SDK for the target mi
 
 ## Related Documentation
 
-- [build_system_guide.md](build_system_guide.md) — Build targets and CMake config
-- [bio_pin_guide.md](bio_pin_guide.md) — Pin mapping details
+- [build_system_guide.md](../guides/build_system_guide.md) — Build targets and CMake config
+- [bio_pin_guide.md](../guides/bio_pin_guide.md) — Pin mapping details
 - Source: `src/pirate.h`, `src/platform/bpi5-rev10.h`, `src/boards/buspirate5.h`

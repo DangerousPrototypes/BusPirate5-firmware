@@ -1,8 +1,3 @@
-+++
-weight = 90406
-title = 'Syntax & Bytecode Pipeline'
-+++
-
 # Syntax & Bytecode Pipeline
 
 > Developer guide to the three-phase compile → execute → display pipeline that turns user syntax into protocol operations.
@@ -11,7 +6,7 @@ title = 'Syntax & Bytecode Pipeline'
 
 ## Three-Phase Architecture
 
-The syntax engine processes every interactive command through three sequential phases declared in [`src/syntax.h`](../src/syntax.h):
+The syntax engine processes every interactive command through three sequential phases declared in [`src/syntax.h`](../../src/syntax.h):
 
 ```c
 SYNTAX_STATUS syntax_compile(void);  // Phase 1: Parse user input → bytecode
@@ -28,13 +23,13 @@ typedef enum {
 } SYNTAX_STATUS;
 ```
 
-**Phase 1 — Compile** ([`src/syntax_compile.c`](../src/syntax_compile.c)):
+**Phase 1 — Compile** ([`src/syntax_compile.c`](../../src/syntax_compile.c)):
 Parses the command line and emits an array of `struct _bytecode` instructions. Supports numbers in various formats (binary, hex, decimal), string literals, protocol operations, pin operations, and delays. Maximum 1024 bytecode instructions (`SYN_MAX_LENGTH`). Performs bounds checking and pin conflict detection.
 
-**Phase 2 — Execute** ([`src/syntax_run.c`](../src/syntax_run.c)):
+**Phase 2 — Execute** ([`src/syntax_run.c`](../../src/syntax_run.c)):
 Walks the bytecode array and dispatches each instruction to the active protocol mode's handler. Results are written back into the bytecode structs (the `in_data`, `data_message`, and `error` fields). Execution stops on the first `SERR_ERROR`.
 
-**Phase 3 — Post-process** ([`src/syntax_post.c`](../src/syntax_post.c)):
+**Phase 3 — Post-process** ([`src/syntax_post.c`](../../src/syntax_post.c)):
 Iterates over the executed bytecode array and formats every result for the terminal, respecting `number_format` for display and printing any `data_message` or `error_message` strings.
 
 ## Pipeline Flow
@@ -63,7 +58,7 @@ User input string
 
 ## The Bytecode Instruction Struct
 
-Defined in [`src/bytecode.h`](../src/bytecode.h), this is the central data type of the pipeline:
+Defined in [`src/bytecode.h`](../../src/bytecode.h), this is the central data type of the pipeline:
 
 ```c
 struct _bytecode {
@@ -114,7 +109,7 @@ static_assert(
 
 ## Opcodes
 
-The `enum SYNTAX` in [`src/bytecode.h`](../src/bytecode.h) defines every operation the pipeline can encode:
+The `enum SYNTAX` in [`src/bytecode.h`](../../src/bytecode.h) defines every operation the pipeline can encode:
 
 ```c
 enum SYNTAX {
@@ -238,12 +233,12 @@ Protocol modes provide function pointers that the pipeline calls during Phase 2.
 
 When `syntax_run()` encounters a `SYN_WRITE` instruction, it calls the active mode's `.protocol_write(result, next)` with a pointer to the current bytecode and the next bytecode in the sequence. The `next` pointer allows look-ahead behavior (e.g., I2C uses it to decide ACK vs NACK on the last read before a stop condition).
 
-For a complete walkthrough of implementing these handlers in a new mode, see [new_mode_guide.md](new_mode_guide.md) — specifically Step 7 (implementing protocol handlers) and Step 13 (testing syntax operations).
+For a complete walkthrough of implementing these handlers in a new mode, see [new_mode_guide.md](../guides/new_mode_guide.md) — specifically Step 7 (implementing protocol handlers) and Step 13 (testing syntax operations).
 
 ## Related Documentation
 
-- [new_mode_guide.md](new_mode_guide.md) — Mode syntax handler implementation
-- [new_command_guide.md](new_command_guide.md) — Adding new global commands
-- [bp_cmd_data_types.md](bp_cmd_data_types.md) — Command argument data types
-- [error_handling_reference.md](error_handling_reference.md) — Error handling patterns
-- Source: [`src/bytecode.h`](../src/bytecode.h), [`src/syntax.h`](../src/syntax.h), [`src/syntax_compile.c`](../src/syntax_compile.c), [`src/syntax_run.c`](../src/syntax_run.c), [`src/syntax_post.c`](../src/syntax_post.c)
+- [new_mode_guide.md](../guides/new_mode_guide.md) — Mode syntax handler implementation
+- [new_command_guide.md](../guides/new_command_guide.md) — Adding new global commands
+- [bp_cmd Data Types](bp_cmd/data_types.md) — Command argument data types
+- [error_handling.md](error_handling.md) — Error handling patterns
+- Source: [`src/bytecode.h`](../../src/bytecode.h), [`src/syntax.h`](../../src/syntax.h), [`src/syntax_compile.c`](../../src/syntax_compile.c), [`src/syntax_run.c`](../../src/syntax_run.c), [`src/syntax_post.c`](../../src/syntax_post.c)

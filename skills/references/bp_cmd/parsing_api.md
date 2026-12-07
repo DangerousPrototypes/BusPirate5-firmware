@@ -1,8 +1,3 @@
-+++
-weight = 90402
-title = 'bp_cmd Parsing API'
-+++
-
 # bp_cmd Parsing API
 
 > Stateless command-line parsing and validation API for Bus Pirate commands.
@@ -198,6 +193,6 @@ void dummy_handler(struct command_result* res) {
 
 ## Related Documentation
 
-- [bp_cmd_data_types.md](bp_cmd_data_types.md) — constraint types and value definitions
-- [new_command_guide.md](new_command_guide.md) — step-by-step guide for adding a new command
-- [new_mode_guide.md](new_mode_guide.md) — guide for adding a new protocol mode
+- [data_types.md](data_types.md) — constraint types and value definitions
+- [new_command_guide.md](../../guides/new_command_guide.md) — step-by-step guide for adding a new command
+- [new_mode_guide.md](../../guides/new_mode_guide.md) — guide for adding a new protocol mode

@@ -1,7 +1,7 @@
 # Writing Host-Side Unit Tests
 
 > A step-by-step guide to writing and running host (PC) unit tests for Bus Pirate 5/6/7 firmware logic — no hardware required.  
-> Reference implementations: `tests/test_spsc_queue.c` + `tests/test_spsc_queue.sh`, `tests/test_i2s_loop.c` + `tests/test_i2s_loop.sh`
+> Reference implementations: `tests/test_spsc_queue.c` + `tests/test_spsc_queue.sh`, `tests/test_vt100_keys.c`
 
 ---
 
@@ -14,7 +14,7 @@ Host-side tests compile firmware source **directly with the host `gcc`/`cc`** �
 | File | Unit under test | Harness style |
 |------|-----------------|---------------|
 | [`tests/test_spsc_queue.c`](../../tests/test_spsc_queue.c) | `src/spsc_queue.h` (lock-free queue) | Include header directly, mock SDK macros, pthreads simulate dual-core |
-| [`tests/test_i2s_loop.c`](../../tests/test_i2s_loop.c) | `src/commands/i2s/loop.c` + parts of `src/lib/bp_args/bp_cmd.c` | `sed`-splice production code into `.inc` files, stub every external function |
+| [`tests/test_vt100_keys.c`](../../tests/test_vt100_keys.c) | `src/lib/vt100_keys/vt100_keys.c` | Link the real pure-C source file and test decode behavior |
 | [`tests/test_vt100_keys.c`](../../tests/test_vt100_keys.c) | `src/lib/vt100_keys/vt100_keys.c` | Link the real source file alongside the test |
 | [`tests/stubs/`](../../tests/stubs/) | — | Stub Pico SDK headers (`pico/stdlib.h`, `hardware/sync.h`) |
 
@@ -74,7 +74,7 @@ The test feeds input through fake callbacks (`fake_blocking`, `fake_try`) that r
 
 ### Pattern C — `sed`-Splice Production Code (file full of hardware includes)
 
-Used by `test_i2s_loop.sh` when the unit under test (`src/commands/i2s/loop.c`) includes `hardware/pio.h`, `pirate.h`, etc. The script strips the `#include` lines and extracts only the needed functions into `.inc` files, which the test includes after defining stubs:
+Use this pattern when a production unit has many hardware includes. Strip includes and extract only the needed functions into a temporary `.inc` file, then define the external stubs before including it:
 
 ```sh
 sed '/^#include /d' "$root/src/commands/i2s/loop.c" > "$tmpdir/loop_under_test.inc"
@@ -186,7 +186,7 @@ printf(" ===\n\n");
 return tests_failed > 0 ? 1 : 0;
 ```
 
-### Convention 2 — Plain `assert()` (`test_i2s_loop.c`, `test_vt100_keys.c`)
+### Convention 2 — Plain `assert()` (`test_vt100_keys.c`)
 
 Best for dense behavioral tests; any failed `assert` aborts with file:line. End with a single summary line:
 
@@ -207,10 +207,10 @@ int main(void) {
 Each test gets a `tests/test_<name>.sh`. Simple form (`test_spsc_queue.sh`, one line):
 
 ```sh
-cd /home/ian/bp5fw && gcc -O2 -Wall -Wextra -Wpedantic -pthread -Itests/stubs -o tests/test_spsc_queue tests/test_spsc_queue.c && ./tests/test_spsc_queue
+gcc -O2 -Wall -Wextra -Wpedantic -pthread -Itests/stubs -o tests/test_spsc_queue tests/test_spsc_queue.c && ./tests/test_spsc_queue
 ```
 
-Preferred portable form (`test_i2s_loop.sh`) — locates the repo root relative to the script, builds in a temp dir, cleans up on exit, and enables sanitizers:
+Preferred portable shell-script form — locate the repo root relative to the script, build in a temp dir, clean up on exit, and enable sanitizers:
 
 ```sh
 #!/bin/sh
@@ -219,13 +219,11 @@ Preferred portable form (`test_i2s_loop.sh`) — locates the repo root relative 
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 tmpdir=$(mktemp -d)
-trap 'rm -f "$tmpdir/loop_under_test.inc" "$tmpdir/args_under_test.inc" "$tmpdir/test_i2s_loop"; rmdir "$tmpdir"' EXIT HUP INT TERM
-sed '/^#include /d' "$root/src/commands/i2s/loop.c" > "$tmpdir/loop_under_test.inc"
-...
+trap 'rm -f "$tmpdir/test_vt100_keys"; rmdir "$tmpdir"' EXIT HUP INT TERM
 cc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined \
-    -I"$root/src" -I"$tmpdir" "$root/tests/test_i2s_loop.c" \
-    "$root/src/lib/bp_number/bp_number.c" -lm -o "$tmpdir/test_i2s_loop"
-"$tmpdir/test_i2s_loop"
+    -I"$root/src" "$root/tests/test_vt100_keys.c" \
+    "$root/src/lib/vt100_keys/vt100_keys.c" -o "$tmpdir/test_vt100_keys"
+"$tmpdir/test_vt100_keys"
 ```
 
 ### Compiler Flag Cheat Sheet
@@ -283,7 +281,7 @@ The process exit code is `0` on success, non-zero on failure — scripts use `&&
 
 ### Beyond Host Tests: Hardware-in-the-Loop
 
-For behavior that genuinely needs hardware — protocol transactions, pin states, terminal rendering — the project has a Python/pytest **HIL test rig** ([`docs/testing/hil_test_rig.md`](../../docs/testing/hil_test_rig.md)). It drives a real Bus Pirate over its three USB interfaces (terminal CDC, BPIO2 binary CDC, mass storage), parses VT100 output, and can flash a fresh `.uf2` before testing (`pytest tests/hil/ -v --uf2 build/src/bus_pirate5_rev10.uf2`). Write a host test first; escalate to HIL only when the logic cannot be isolated from hardware.
+When behavior genuinely needs hardware — protocol transactions, pin states, or terminal rendering — validate it on-device. Write a host test first; escalate to hardware only when the logic cannot be isolated from hardware. The current checked-in test suite is under [`tests/`](../../tests/).
 
 ---
 
@@ -291,7 +289,7 @@ For behavior that genuinely needs hardware — protocol transactions, pin states
 
 1. Create `tests/test_<name>.c` — mocks first, then include/splice the unit under test, then test functions, then `main()` returning non-zero on failure.
 2. Add empty stub headers to `tests/stubs/<path>/` only for SDK headers the unit includes (Pattern A).
-3. Create `tests/test_<name>.sh` using the portable `test_i2s_loop.sh` shape with `set -eu`, sanitizers, and cleanup `trap`.
+3. Create `tests/test_<name>.sh` with portable root discovery, `set -eu`, sanitizers, and a cleanup `trap`.
 4. Include the standard copyright header (`// Copyright (c) ... Bus Pirate` + `SPDX-License-Identifier: MIT`) in new files.
 5. Run it: `cd tests && sh ./test_<name>.sh` — confirm pass output and a non-zero exit when you deliberately break an assertion.
 
@@ -299,8 +297,6 @@ For behavior that genuinely needs hardware — protocol transactions, pin states
 
 ## Related Documentation
 
-- [testing_guide.md](../../docs/testing/testing_guide.md) — Host-side testing reference (framework macros, stub table)
-- [hil_test_rig.md](../../docs/testing/hil_test_rig.md) — Hardware-in-the-loop pytest rig
 - [new_command_guide.md](new_command_guide.md) — Command handlers you may want to splice-test
 - [build_system_guide.md](build_system_guide.md) — Firmware (cross) build system
-- Source: [`tests/test_spsc_queue.c`](../../tests/test_spsc_queue.c), [`tests/test_spsc_queue.sh`](../../tests/test_spsc_queue.sh), [`tests/test_i2s_loop.c`](../../tests/test_i2s_loop.c), [`tests/test_i2s_loop.sh`](../../tests/test_i2s_loop.sh), [`tests/stubs/`](../../tests/stubs/)
+- Source: [`tests/test_spsc_queue.c`](../../tests/test_spsc_queue.c), [`tests/test_spsc_queue.sh`](../../tests/test_spsc_queue.sh), [`tests/test_vt100_keys.c`](../../tests/test_vt100_keys.c), [`tests/stubs/`](../../tests/stubs/)

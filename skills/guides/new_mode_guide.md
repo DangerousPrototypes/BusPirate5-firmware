@@ -29,6 +29,14 @@ The Bus Pirate uses a three-step pipeline for tight timing:
 
 **Important:** You cannot `printf()` during step 2. Instead, set fields on the `result` struct (`data_message`, `error`, `in_data`, etc.) and the pipeline will display them.
 
+## Read First
+
+- [bp_cmd Reference](../references/bp_cmd/README.md) — setup flags, constraints, prompting, and action definitions
+- [syntax_bytecode.md](../references/syntax_bytecode.md) — the bytecode pipeline and no-`printf` execute rule
+- [bio_pin_guide.md](bio_pin_guide.md) — pin claiming and cleanup
+- [storage_guide.md](storage_guide.md) — saved mode configuration
+- [embedded_memory_guide.md](embedded_memory_guide.md) — mode-state and buffer lifetime
+
 ---
 
 ## File Structure
@@ -648,32 +656,9 @@ Wire every function pointer in the `modes[]` array:
 
 ---
 
-## Quick Reference: `bp_cmd` API
+## `bp_cmd` Reference
 
-### Constraint-Aware Functions (used in mode setup)
-
-| Function | Signature | Returns |
-|----------|-----------|---------|
-| `bp_cmd_flag` | `(def, char, &out)` | `bp_cmd_status_t` |
-| `bp_cmd_prompt` | `(constraint, &out)` | `bp_cmd_status_t` |
-
-### Status Codes
-
-| Status | Meaning |
-|--------|---------|
-| `BP_CMD_OK` | Value obtained and valid |
-| `BP_CMD_MISSING` | Not on command line (default written for flags) |
-| `BP_CMD_INVALID` | Present but failed validation (error printed) |
-| `BP_CMD_EXIT` | User cancelled interactive prompt |
-
-### Constraint Types
-
-| Type | Union | Fields |
-|------|-------|--------|
-| `BP_VAL_UINT32` | `.u` | `.min`, `.max`, `.def` |
-| `BP_VAL_INT32` | `.i` | `.min`, `.max`, `.def` |
-| `BP_VAL_FLOAT` | `.f` | `.min`, `.max`, `.def` |
-| `BP_VAL_CHOICE` | `.choice` | `.choices`, `.count`, `.def` |
+Use [bp_cmd Parsing API](../references/bp_cmd/parsing_api.md) and [bp_cmd Interactive Prompting](../references/bp_cmd/prompting.md) for exact function behavior. Use [bp_cmd Data Types](../references/bp_cmd/data_types.md) for constraints and status values. This guide keeps the end-to-end mode setup sequence.
 
 ---
 
@@ -699,8 +684,9 @@ Wire every function pointer in the `modes[]` array:
 
 ## Related Documentation
 
-- [bp_cmd Patterns & Recipes](../../docs/api/bp_cmd_patterns.md) — Additional dual-path and mode setup patterns
-- [mode_setup_migration_prompt.md](../../.github/prompts/mode_setup_migration_prompt.md) — Migrating existing modes to `bp_cmd`
-- [command_setup_migration_prompt.md](../../.github/prompts/command_setup_migration_prompt.md) — Migrating commands to `bp_cmd`
+- [bp_cmd Patterns & Recipes](../references/bp_cmd/patterns.md) — Additional dual-path and mode setup patterns
+- [syntax_bytecode.md](../references/syntax_bytecode.md) — Complete syntax pipeline and handler contract
+- [bio_pin_guide.md](bio_pin_guide.md) — Pin lifecycle
+- [storage_guide.md](storage_guide.md) — Configuration persistence
 - `src/mode/dummy1.c` — Full reference implementation (copy this as a starting point)
 - `src/mode/hwuart.c` — Real-world reference (6 parameters, full saved-settings flow)

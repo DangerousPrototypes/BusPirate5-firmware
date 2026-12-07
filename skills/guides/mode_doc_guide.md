@@ -1,7 +1,7 @@
 # Writing Mode and Command Documentation
 
 > A guide to writing user-facing documentation for a Bus Pirate mode or command, matching the established house format.  
-> Reference docs: [`src/mode/infrared.md`](../../src/mode/infrared.md), [`src/mode/i2s.md`](../../src/mode/i2s.md), [`src/commands/global/nand.md`](../../src/commands/global/nand.md)
+> Published reference: [`docs-hugo/content/docs/command-reference.md`](../../docs-hugo/content/docs/command-reference.md)
 
 ---
 
@@ -11,12 +11,12 @@ Every mode and every non-trivial command gets a Markdown document that lives **n
 
 | Doc type | Location | Example |
 |----------|----------|---------|
-| Mode doc | `src/mode/<mode>.md` | `src/mode/infrared.md` |
-| Command doc | `src/commands/<group>/<command>.md` | `src/commands/global/nand.md` |
+| Mode doc | `src/mode/<mode>.md` | `src/mode/<mode>.md` |
+| Command doc | `src/commands/<group>/<command>.md` | `src/commands/<group>/<command>.md` |
 
 These files are rendered on GitHub today and may be used as source material for the **Hugo (Lotus Docs theme)** documentation site in the `docs-hugo/` git submodule ([BusPirate-docs-hugo](https://github.com/DangerousPrototypes/BusPirate-docs-hugo), published at [docs.buspirate.com](https://docs.buspirate.com)). Everything written in these implementation-adjacent files must remain Hugo-safe — see [Hugo / Lotus Docs constraints](#hugo--lotus-docs-constraints). For authoritative public-site updates, command-reference locations, binmode page locations, and the submodule workflow, read [user_documentation_guide.md](user_documentation_guide.md).
 
-The documentation is **reference material**, not a tutorial: dense tables, exact ranges and defaults, real terminal transcripts, and short factual prose. Read the three reference docs above in full before writing — they *are* the house format.
+The documentation is **reference material**, not a tutorial: dense tables, exact ranges and defaults, real terminal transcripts, and short factual prose. Use the published command reference as the style model and the templates below as the implementation-adjacent skeleton.
 
 ---
 
@@ -54,7 +54,7 @@ Search the mode's `protocol_setup_exc()` / setup function for pin claims:
 system_bio_update_purpose_and_label(true, BIO1, BP_PIN_MODE, pin_labels[1]);
 ```
 
-Cross-reference the `pin_labels[]` array for the on-screen label, and the PIO/SDK configuration for direction (in/out). Only claimed pins appear in the Pins table; note any internal-use pins the user must not connect (see BIO0 in `infrared.md`).
+Cross-reference the `pin_labels[]` array for the on-screen label, and the PIO/SDK configuration for direction (in/out). Only claimed pins appear in the Pins table. Explicitly identify internal-use pins that must not be connected.
 
 ### Saved settings file
 
@@ -68,7 +68,7 @@ Help text, menu prompts, and error messages are translation strings (`T_*` macro
 
 ### Real hardware output
 
-Worked examples should show **real terminal transcripts** captured from hardware whenever possible (e.g. the aIR packet and NEC decode examples in `infrared.md`). If hardware isn't available, derive the exact output format from the `printf` calls in the source and mark anything unverified for review.
+Worked examples should show **real terminal transcripts** captured from hardware whenever possible. If hardware is unavailable, derive the exact output format from the `printf` calls in the source and mark anything unverified for review.
 
 ---
 
@@ -348,9 +348,7 @@ Flags accept any of these syntaxes: `-i 4`, `-i=4`, `--iterations 4`, `--iterati
 
 ## Related Documentation
 
-- [infrared.md](../../src/mode/infrared.md) — Reference mode doc: multi-protocol mode with mode commands
-- [i2s.md](../../src/mode/i2s.md) — Reference mode doc: bus format tables, no-op bus syntax, saved settings
-- [nand.md](../../src/commands/global/nand.md) — Reference command doc: subcommands, destructive-action warnings
+- [command-reference.md](../../docs-hugo/content/docs/command-reference.md) — Published mode and command reference
 - [new_command_guide.md](new_command_guide.md) — How `bp_command_def_t`, opts, and actions are defined in code
 - [new_mode_guide.md](new_mode_guide.md) — Mode implementation structure (setup, syntax handlers, modes.c)
 - [translation_guide.md](translation_guide.md) — The `T_*` translation string system

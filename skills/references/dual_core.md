@@ -1,8 +1,3 @@
-+++
-weight = 90410
-title = 'Dual-Core Architecture'
-+++
-
 # Dual-Core Architecture
 
 > Developer guide to the RP2040/RP2350 dual-core design in Bus Pirate firmware: core responsibilities, inter-core communication via lock-free SPSC queues, and memory barrier conventions.
@@ -155,6 +150,6 @@ Buffer size must be a power of 2. The queue is statically allocated — no `mall
 
 ## Related Documentation
 
-- [usb_communication_guide.md](usb_communication_guide.md) — USB RX/TX APIs
-- [testing_guide.md](testing_guide.md) — SPSC queue test
+- [usb_communication.md](usb_communication.md) — USB RX/TX APIs
+- [host_testing_guide.md](../guides/host_testing_guide.md) — SPSC queue test
 - Source: `src/spsc_queue.h`, `src/usb_rx.h`, `src/usb_tx.h`

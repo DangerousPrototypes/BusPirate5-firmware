@@ -681,7 +681,7 @@ After all consumers are migrated:
    find-and-replace in `logic_bar.c` (`\e[` → `\x1b[`) and `ui_term.c`
    (`\033[` → `\x1b[`) with no functional change.
 
-3. **Update `docs/guides/vt100_menu_guide.md`** to reference `vt100_keys.h`
+3. **Update `llm_skills/guides/vt100_menu_guide.md`** to reference `vt100_keys.h`
    instead of showing a custom enum in the integration example.
 
 ---

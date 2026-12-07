@@ -699,8 +699,8 @@ Wire every function pointer in the `modes[]` array:
 
 ## Related Documentation
 
-- [bp_cmd_developer_docs_outline.md](bp_cmd_developer_docs_outline.md) — Full `bp_cmd` API reference outline
-- [mode_setup_migration_prompt.md](mode_setup_migration_prompt.md) — Migrating existing modes to `bp_cmd`
-- [command_setup_migration_prompt.md](command_setup_migration_prompt.md) — Migrating commands to `bp_cmd`
+- [bp_cmd_developer_docs_outline.md](../../docs/meta/bp_cmd_developer_docs_outline.md) — Full `bp_cmd` API reference outline
+- [mode_setup_migration_prompt.md](../../.github/prompts/mode_setup_migration_prompt.md) — Migrating existing modes to `bp_cmd`
+- [command_setup_migration_prompt.md](../../.github/prompts/command_setup_migration_prompt.md) — Migrating commands to `bp_cmd`
 - `src/mode/dummy1.c` — Full reference implementation (copy this as a starting point)
 - `src/mode/hwuart.c` — Real-world reference (6 parameters, full saved-settings flow)

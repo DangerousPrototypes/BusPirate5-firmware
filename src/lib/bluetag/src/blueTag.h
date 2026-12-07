@@ -111,12 +111,17 @@ static inline void jtagConfig(uint tdiPin, uint tdoPin, uint tckPin, uint tmsPin
 
 // Generate one TCK pulse. Read TDO inside the pulse.
 // Expects TCK to be low upon being called.
+// TDO changes after the falling TCK edge and has to travel back through the
+// target and the Bus Pirate's IO buffers before it is sampled on the next
+// rising edge. Without a minimum low time the low phase is only a few CPU
+// cycles (~40 ns), which is marginal: bits were read stale at TDO transitions.
 static inline bool tdoRead(uint jTCK, uint jTDO)
 {
     bool volatile tdoStatus;
     gpio_put(jTCK, 1);
     tdoStatus=gpio_get(jTDO);
     gpio_put(jTCK, 0);
+    busy_wait_us_32(1); // minimum TCK low time: let TDO settle
     return(tdoStatus);
 }
 

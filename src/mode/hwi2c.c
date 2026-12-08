@@ -100,11 +100,11 @@ const struct _mode_command_struct hwi2c_commands[] = {
         .def=&tcs34725_def,
         .supress_fala_capture=true
     },
-    {
+ /* {
         .func=&fusb302_handler,
         .def=&fusb302_def,
         .supress_fala_capture=true
-    }, 
+    },*/ 
     {
         .func=&i2c_dump_handler,
         .def=&i2c_dump_def,

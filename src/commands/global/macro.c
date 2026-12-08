@@ -174,6 +174,15 @@ static bool exec_macro_id(const char* id) {
     return error;
 }
 
+// Remove trailing '\r' and '\n' so files with CRLF line endings
+// (e.g. edited on Windows over the USB drive) work like LF files
+static void macro_strip_eol(char* line) {
+    size_t line_len = strlen(line);
+    while (line_len > 0 && (line[line_len - 1] == '\n' || line[line_len - 1] == '\r')) {
+        line[--line_len] = '\0';
+    }
+}
+
 void disk_show_macro_file(const char* location) {
     FIL fil;
     FRESULT fr;
@@ -184,11 +193,7 @@ void disk_show_macro_file(const char* location) {
         return;
     }
     while (f_gets(line, sizeof(line), &fil)) {
-        uint8_t line_len = strlen(line);
-        // Remove trailing '\n' if present
-        if (line_len > 1 && line[line_len - 1] == '\n') {
-            line[line_len - 1] = '\0';
-        }
+        macro_strip_eol(line);
         // Show only usage and macros
         //printf("%s\r\n", line);
         if (line[0] == '#' && line[1] == '!' && line[2]) {
@@ -210,15 +215,19 @@ void disk_get_line_id(const char* location, const char* id, char* line, int max_
     if (fr != FR_OK) {
         return;
     }
+    size_t id_len = strlen(id);
+    bool found = false;
     while (f_gets(line, max_len, &fil)) {
-        uint8_t line_len = strlen(line);
-        uint8_t cmp_len = MIN(strlen(id), line_len);
-        if (!strncmp(line, id, cmp_len)) {
-            if (line_len > 1 && line[line_len - 1] == '\n') {
-                line[line_len - 1] = '\0';
-            }
+        // exact match: the id must be followed by the ':' separator,
+        // otherwise "1" would also match "10:..." or "1x:..."
+        if (!strncmp(line, id, id_len) && line[id_len] == ':') {
+            macro_strip_eol(line);
+            found = true;
             break;
         }
+    }
+    if (!found) {
+        *line = '\0';
     }
     f_close(&fil);
 }

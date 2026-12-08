@@ -14,7 +14,9 @@ import shlex
 import json
 import time
 import os
+import queue
 import threading
+import traceback
 from os.path import basename
 #import argparse
 import base64
@@ -77,6 +79,13 @@ class autoBuild:
         self.api_user = api_user
         self.api_key = api_key
         self.api_url = api_url
+        self.build_queue = queue.Queue()
+        self.build_worker = threading.Thread(
+            target=self._process_build_queue,
+            name="webhook-build-worker",
+            daemon=True,
+        )
+        self.build_worker.start()
         #
         # Each TASK runs git pull, then executes one or more BUILDS
         #
@@ -97,6 +106,21 @@ class autoBuild:
                 print("exists")
             else:
                 print("not exists")
+
+    def queueTasks(self, ref, push_data):
+        self.build_queue.put((ref, push_data))
+        print("Queued build for " + ref + " (" + str(self.build_queue.qsize()) + " waiting)")
+
+    def _process_build_queue(self):
+        while True:
+            ref, push_data = self.build_queue.get()
+            try:
+                self.runTasks(ref, push_data)
+            except Exception:
+                print("Build task failed for " + ref)
+                traceback.print_exc()
+            finally:
+                self.build_queue.task_done()
 
     def runTasks(self, ref, push_data):
         if(ref in self.tasks):
@@ -448,7 +472,7 @@ else:
             "head_commit": data.get("head_commit"),
         }
         ref = data["ref"]
-        threading.Thread(target=ab.runTasks, args=(ref, push_data), daemon=True).start()  
+        ab.queueTasks(ref, push_data)
 
     @webhook.hook(event_type="issues")  
     def on_issues(data):

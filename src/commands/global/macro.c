@@ -105,18 +105,22 @@ void macro_handler(struct command_result* res) {
     #endif
 
     // file to load?
-    bool file_flag = bp_cmd_get_string(&macro_def, 'f', macro_file, sizeof(macro_file));
+    // bp_cmd_get_string() clears its buffer when the flag is absent, so read into
+    // a local buffer and only keep the name once the file is known to exist
+    char fname[MACRO_FNAME_LEN];
+    bool file_flag = bp_cmd_get_string(&macro_def, 'f', fname, sizeof(fname));
     if (file_flag) {
         // does file exist?
         FIL fil;    /* File object needed for each open file */
         FRESULT fr; /* FatFs return code */
-        fr = f_open(&fil, macro_file, FA_READ);
+        fr = f_open(&fil, fname, FA_READ);
         if (fr != FR_OK) {
-            printf("'%s' not found\r\n", macro_file);
+            printf("'%s' not found\r\n", fname);
             res->error = true;
             return;
         }
         f_close(&fil);
+        memcpy(macro_file, fname, sizeof(macro_file));
         printf("Set macro file: '%s'\r\n", macro_file);
         return;
     }

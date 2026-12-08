@@ -136,6 +136,34 @@ For casts, normally use one continuous capture per script. Multiple cast files a
 
 Avoid blank lines. Blank lines are processed as empty commands and can cause an unnecessary Enter or wait. Use setup outside capture markers instead of blank separators.
 
+## Raw Keys and Fullscreen Commands
+
+Send terminal keys atomically without appending Enter:
+
+```text
+<ctrl-q wait=prompt>
+<ctrl-s wait=0.5>
+<tab>
+<esc>
+<f10>
+<left wait=0.5>
+```
+
+Supported names include `ctrl-a` through `ctrl-z`, `tab`, `esc`, `enter`, arrows, Home/End, Page Up/Down, Insert/Delete, Backspace, and F1-F12. Combine keys with `<keys ctrl-s,enter wait=0.5>`.
+
+Use `wait=prompt` when the key exits a fullscreen app and returns to the command prompt. Use a numeric delay for a key that stays inside the app. Raw-key bytes are sent atomically so escape-sequence keys such as arrows and function keys arrive intact.
+
+Launch a fullscreen command without waiting immediately for a command prompt:
+
+```text
+<command edit notes.txt wait=1>
+<delay 1>
+<ctrl-s wait=0.5>
+<ctrl-q wait=prompt>
+```
+
+`<command ...>` appends Enter but uses the requested delay before the next action. `<delay seconds>` inserts an explicit pause. Ordinary command lines retain the existing behavior: send the command, press Enter, then wait for the prompt.
+
 ## Script File Naming
 
 Existing files contain historical one-off names. Use the following convention for new and renamed scripts; do not rename unrelated legacy files during an isolated documentation update.
@@ -221,14 +249,9 @@ m hiz
 
 Snip captures should not contain setup noise unless setup itself is the documented concept. Use separate capture IDs for help, normal operation, destructive confirmation, and errors.
 
-For `autosnip.py`, disable the ANSI toolbar before capture:
+`autosnip.py` disables the toolbar through `c`, exits the menu, and saves `bpconfig.bp` before reading capture commands. The toolbar setup is hidden outside the first capture. The script internally opens the terminal and should be the only serial client.
 
-1. Run `c` on the Bus Pirate.
-2. Select the terminal configuration.
-3. Disable ANSI toolbar mode.
-4. Close any terminal application before running the script.
-
-The script internally opens the terminal and should be the only serial client.
+If a script intentionally formats or replaces internal storage, enter and exit `c` again after that operation to recreate and save `bpconfig.bp`.
 
 ## Writing a New Cast Script
 
@@ -249,7 +272,7 @@ scan # Scan the bus
 
 Notice the hidden setup before the capture starts. The cast does not include the menu setup before `# mode-example-demo`, then records the user-visible command sequence with chapter markers.
 
-Leave the Bus Pirate toolbar active for casts; the asciinema player can represent its VT100 redraws.
+`autocast.py` enables the toolbar through `c`, exits the menu, and saves `bpconfig.bp` before reading capture commands. The toolbar setup is hidden before the first capture, and the asciinema player represents later VT100 redraws.
 
 ## Running the Tools
 
@@ -269,7 +292,10 @@ Useful options:
 -i, --input      input text file
 -o, --output     output directory
 -d, --debug      print serial output and state messages
+--toolbar        saved toolbar state before capture: on or off
 ```
+
+`autosnip.py` defaults to `--toolbar off`; `autocast.py` defaults to `--toolbar on`. This enforces clean static captures and visible live toolbars in casts while still allowing explicit overrides for special scripts.
 
 If `--output` is supplied, include the trailing slash because the tools concatenate the directory and capture ID directly.
 

@@ -28,6 +28,7 @@ enum big_buffer_owners {
     BP_BIG_BUFFER_EDITOR,
     BP_BIG_BUFFER_TXTEST,
     BP_BIG_BUFFER_UP,             // universal programmer
+    BP_BIG_BUFFER_I2S_AUDIO,
 };
 
 /// @brief Attempts to allocate a nand page buffer.

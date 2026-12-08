@@ -144,7 +144,7 @@ const struct _global_command_struct commands[] = {
 { .command="trace",    .allow_hiz=true,  .func=&wiretrace_handler, .def=&wiretrace_def, .category=CMD_CAT_TOOLS },
 { .command="gates",    .allow_hiz=true,  .func=&logicgates_handler,.def=&logicgates_def,.category=CMD_CAT_TOOLS },
 { .command="rogue",   .allow_hiz=true,  .func=&rogueprobe_handler,.def=&rogueprobe_def,.category=CMD_CAT_TOOLS },
-{ .command="smps",      .allow_hiz=true,  .func=&smps_handler,      .def=&smps_def,      .category=CMD_CAT_SYSTEM },
+//{ .command="smps",      .allow_hiz=true,  .func=&smps_handler,      .def=&smps_def,      .category=CMD_CAT_SYSTEM },
 { .command="=",         .allow_hiz=true,  .func=&cmd_convert_base_handler,           .def=&convert_base_def, .category=CMD_CAT_TOOLS },
 { .command="|",         .allow_hiz=true,  .func=&cmd_convert_inverse_handler,        .def=&convert_inverse_def, .category=CMD_CAT_TOOLS },
 { .command="jep106",    .allow_hiz=true,  .func=&jep106_handler,    .def=&jep106_def,    .category=CMD_CAT_SYSTEM },

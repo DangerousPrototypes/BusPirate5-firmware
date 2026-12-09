@@ -4,7 +4,7 @@
  * @details Controls two cascaded 74HC595 shift registers via SPI for I/O expansion.
  *          Provides 16 output pins for controlling hardware like backlight, reset,
  *          PSU enable, current control, and analog multiplexer selection.
- *          Used only on BP5 Rev8/Rev9; Rev10+ uses direct GPIO.
+ *          Used on BP5 revisions with cascaded SPI shift registers.
  */
 
 /**
@@ -20,18 +20,8 @@ void shift_init(void);
 void shift_output_enable(bool enable);
 
 /**
- * @brief Modify shift register bits with clear/set operations.
- * @param clear_bits  Bitmask of bits to clear (set to 0)
- * @param set_bits    Bitmask of bits to set (set to 1)
- * @param busy_wait   true to use SPI spinlock, false to proceed asynchronously
- * @note Clear operation happens before set operation.
+ * @brief Write the current expander level to the shift registers.
+ * @param level      Two bytes ordered low register then high register
+ * @param direction  Unused for output-only 74HC595 devices
  */
-void shift_clear_set(uint16_t clear_bits, uint16_t set_bits, bool busy_wait);
-
-/**
- * @brief Modify shift register bits with SPI spinlock enabled.
- * @param clear_bits  Bitmask of bits to clear
- * @param set_bits    Bitmask of bits to set
- * @note Convenience wrapper for shift_clear_set() with busy_wait=true.
- */
-void shift_clear_set_wait(uint16_t clear_bits, uint16_t set_bits);
+void shift_write_wait(uint8_t* level, uint8_t* direction);

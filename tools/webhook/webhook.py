@@ -57,7 +57,8 @@ class autoBuild:
             "make_commands":["cmake .. --fresh -DCMAKE_BUILD_TYPE:STRING=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS:BOOL=TRUE -DGIT_COMMIT_HASH=%%GIT_COMMIT_HASH%% -DBP_PICO_PLATFORM=rp2350", "make"],
             "output_dir":"/build/src",
             "output_file":[{"file":"bus_pirate5_xl.uf2","zip_file_location":"attic"},
-                            {"file":"bus_pirate6.uf2", "zip_file_location":""}],
+                            {"file":"bus_pirate6.uf2", "zip_file_location":""},
+                            {"file":"bus_pirate7.uf2", "zip_file_location":"attic"}],
         }
     ]
 

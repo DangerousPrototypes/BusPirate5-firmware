@@ -721,7 +721,7 @@ const up_device up_devices[] = {
  { "X28C64", 467, 0x00, 0x00, 28, UP_TYPE_27XXX, UP_VOLT_0500, UP_VOLT_0325, UP_VOLT_1250, 10000/4, 25, 0x2000},  //0x31=0x26
  { "X28C256", 467, 0x00, 0x00, 28, UP_TYPE_27XXX, UP_VOLT_0500, UP_VOLT_0325, UP_VOLT_1250, 10000/4, 25, 0x8000},  //0x31=0x26
 };
-char manufacturers [][24]={
+static const char manufacturers[][24] = {
  "AUTO", 
  "ACE", 
  "ACT", 

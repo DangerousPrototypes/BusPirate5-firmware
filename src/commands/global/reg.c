@@ -4,25 +4,33 @@
 #include "pirate.h"
 #include "system_config.h"
 #include "command_struct.h"
-#include "ui/ui_cmdln.h"    // This file is needed for the command line parsing functions
 #include "ui/ui_term.h"
-#include "ui/ui_help.h"
 #include "pirate/amux.h"
 #include "pirate/pullup.h"
 #include "hardware/i2c.h"
+#include "lib/bp_args/bp_cmd.h"
 
-static const char* const p_usage[] = {
-    "p|P",
-    "Disable: p",
-    "Enable: P",
+static const char* const usage[] = {
+    "reg i2c",
+    "Dump board I/O expander registers:%s reg i2c",
 };
 
-static const struct ui_help_options p_options[] = {
-    { 1, "", T_HELP_GCMD_P }, // command help
-    { 0, "p", T_CONFIG_DISABLE },
-    { 0, "P", T_CONFIG_ENABLE },
+enum reg_actions {
+    REG_I2C = 1,
 };
 
+static const bp_command_action_t reg_action_defs[] = {
+    { REG_I2C, "i2c", 0 },
+};
+
+const bp_command_def_t reg_def = {
+    .name = "reg",
+    .description = 0,
+    .actions = reg_action_defs,
+    .action_count = count_of(reg_action_defs),
+    .usage = usage,
+    .usage_count = count_of(usage),
+};
 
 //return true for success, false for failure
 bool reg_read_i2c(uint8_t addr, uint8_t reg, uint8_t *data, uint8_t len) {  
@@ -77,28 +85,19 @@ void reg_i2c_dump(void) {
     reg_i2c_reg(0x22);
 }
 
-struct reg_options_t {
-    const char name[5];
-    void (*handler)(void);
-};
-
-const struct reg_options_t reg_options[] = {
-    {"i2c", reg_i2c_dump},
-};
-
 void reg_handler(struct command_result* res) {
-    if (ui_help_show(res->help_flag, p_usage, count_of(p_usage), &p_options[0], count_of(p_options))) {
+    if (bp_cmd_help_check(&reg_def, res->help_flag)) {
         return;
     }
 
-    //search for trailing arguments
-    char action_str[9]; // somewhere to store the parameter string
-    if (cmdln_args_string_by_position(1, sizeof(action_str), action_str)){
-        for(uint8_t i=0; i<count_of(reg_options); i++) {
-            if (strcmp(action_str, reg_options[i].name) == 0) {
-                reg_options[i].handler();   
-                break;
-            }
-        }
+    uint32_t action = 0;
+    if (!bp_cmd_get_action(&reg_def, &action)) {
+        return;
+    }
+
+    switch (action) {
+        case REG_I2C:
+            reg_i2c_dump();
+            break;
     }
 }

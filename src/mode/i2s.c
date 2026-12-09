@@ -25,22 +25,31 @@
 #include "pio_config.h"
 #include "hardware/clocks.h"
 #include "hardware/pio.h"
-#include "ui/ui_prompt.h"
 #include "pirate/storage.h"
 #include "ui/ui_term.h"
-#include "commands/i2s/sine.h" // sine wave generation functions
+#include "commands/i2s/sine.h"
+#include "commands/i2s/wav.h"
+#include "commands/i2s/loop.h"
 #include "pirate/storage.h"
 #include "fatfs/ff.h"       // File system related
+#include "lib/bp_args/bp_cmd.h"
 
 static uint32_t returnval;
 struct _pio_config i2s_pio_config_out,  i2s_pio_config_in;
-struct _i2s_mode_config i2s_mode_config;
+struct _i2s_mode_config i2s_mode_config = { .freq = 44100, .bits = 16, .gain = 4 };
 
 // command configuration
 const struct _mode_command_struct i2s_commands[] = { 
-    {   .command="sine", 
-        .func=&sine_handler, 
-        .description_text=T_HELP_UART_NMEA, 
+    {   .func=&sine_handler,
+        .def=&sine_def,
+        .supress_fala_capture=false
+    },
+    {   .func=&wav_handler,
+        .def=&wav_def,
+        .supress_fala_capture=false
+    },
+    {   .func=&loop_handler,
+        .def=&loop_def,
         .supress_fala_capture=false
     },
  };
@@ -50,42 +59,62 @@ const uint32_t i2s_commands_count = count_of(i2s_commands);
 // No more than 4 characters long
 static const char pin_labels[][5] = { "DATO", "CLKO", "WSO", "DATI", "CLKI", "WSI" };
 
+// Sample rate — flag -f / --freq (Hz)
+const bp_val_constraint_t i2s_freq_range = {
+    .type = BP_VAL_UINT32,
+    .u = { .min = 4000, .max = 96000, .def = 44100 },
+    .prompt = T_I2S_SPEED_MENU,
+    .hint = T_I2S_SPEED_MENU_1,
+};
 
-static const struct prompt_item i2s_speed_menu[] = { { T_I2S_SPEED_MENU_1 } };
-static const struct prompt_item i2s_data_bits_menu[] = { { T_I2S_DATA_BITS_MENU_1 } };
+// Data bits — flag -d / --databits (currently fixed at 16)
+const bp_val_constraint_t i2s_databits_range = {
+    .type = BP_VAL_UINT32,
+    .u = { .min = 16, .max = 16, .def = 16 },
+    .prompt = T_I2S_DATA_BITS_MENU,
+    .hint = T_I2S_DATA_BITS_MENU_1,
+};
 
-static const struct ui_prompt i2s_menu[] = { 
-    [0] = { .description = T_I2S_SPEED_MENU,
-    .menu_items = i2s_speed_menu,
-    .menu_items_count = count_of(i2s_speed_menu),
-    .prompt_text = T_I2S_SPEED_PROMPT,
-    .minval = 4000,
-    .maxval = 96000,
-    .defval = 44100,
-    .menu_action = 0,
-    .config = &prompt_int_cfg },
-    [1] = { .description = T_I2S_DATA_BITS_MENU,
-    .menu_items = i2s_data_bits_menu,
-    .menu_items_count = count_of(i2s_data_bits_menu),
-    .prompt_text = T_I2S_DATA_BITS_PROMPT,
-    .minval = 16,
-    .maxval = 16,
-    .defval = 16,
-    .menu_action = 0,
-    .config = &prompt_int_cfg }
+// Microphone gain — flag -g / --gain (0-8, +6dB per step)
+const bp_val_constraint_t i2s_gain_range = {
+    .type = BP_VAL_UINT32,
+    .u = { .min = 0, .max = 8, .def = 4 },
+    .prompt = T_I2S_GAIN_MENU,
+    .hint = T_I2S_GAIN_MENU_1,
+};
+
+static const bp_command_opt_t i2s_setup_opts[] = {
+    { "freq",     'f', BP_ARG_REQUIRED, "4000-96000", 0, &i2s_freq_range },
+    { "databits", 'd', BP_ARG_REQUIRED, "16",         0, &i2s_databits_range },
+    { "gain",     'g', BP_ARG_REQUIRED, "0-8",        0, &i2s_gain_range },
+    { 0 },
+};
+
+const bp_command_def_t i2s_setup_def = {
+    .name = "i2s",
+    .description = 0,
+    .opts = i2s_setup_opts,
 };
 
 void i2s_settings(void) {
-    ui_prompt_mode_settings_int(GET_T(T_I2S_SPEED_MENU), i2s_mode_config.freq, GET_T(T_HZ));
-    ui_prompt_mode_settings_int(GET_T(T_I2S_DATA_BITS_MENU), i2s_mode_config.bits, GET_T(T_UART_STOP_BITS_PROMPT));
+    ui_help_setting_int(GET_T(T_I2S_SPEED_MENU), i2s_mode_config.freq, GET_T(T_HZ));
+    ui_help_setting_int(GET_T(T_I2S_DATA_BITS_MENU), i2s_mode_config.bits, GET_T(T_UART_STOP_BITS_PROMPT));
+    ui_help_setting_int(GET_T(T_I2S_GAIN_MENU), i2s_mode_config.gain, "");
 }
 
-static bool update_pio_frequency(uint32_t sample_freq, bool enable) {
+bool i2s_update_pio_frequency(uint32_t sample_freq, bool enable) {
     uint32_t system_clock_frequency = clock_get_hz(clk_sys);
     if(!(system_clock_frequency < 0x40000000)) return false; // sanity check;
-    uint32_t divider = system_clock_frequency * 4 / sample_freq; // avoid arithmetic overflow
-    if(!(divider < 0x1000000)) return false; // sanity check, divider must be less than 2^24
-    if(enable) pio_sm_set_clkdiv_int_frac(i2s_pio_config_out.pio,  i2s_pio_config_out.sm, divider >> 8u, divider & 0xffu);
+    // 8.8 fixed point dividers. The input program uses 128 instructions per frame, the output 64.
+    // The output divider is derived from the input divider so both run at exactly the same sample rate.
+    uint32_t divider_in = system_clock_frequency * 2 / sample_freq;
+    uint32_t divider_out = divider_in * 2;
+    if(divider_in < 0x100) return false; // sanity check, divider must be at least 1.0
+    if(!(divider_out < 0x1000000)) return false; // sanity check, divider must be less than 2^24
+    if(enable) {
+        pio_sm_set_clkdiv_int_frac(i2s_pio_config_out.pio, i2s_pio_config_out.sm, divider_out >> 8u, divider_out & 0xffu);
+        pio_sm_set_clkdiv_int_frac(i2s_pio_config_in.pio, i2s_pio_config_in.sm, divider_in >> 8u, divider_in & 0xffu);
+    }
     return true; // return true if the frequency was set successfully
 }
 
@@ -95,44 +124,57 @@ static bool update_pio_frequency(uint32_t sample_freq, bool enable) {
 // the user may cancel out of the menu and return to the previous mode.
 // Don't touch hardware yet, save the settings in variables for later.
 uint32_t i2s_setup(void) {
-    prompt_result result;
+    uint32_t new_freq;
+    uint32_t new_bits;
+    uint32_t new_gain;
 
     const char config_file[] = "bpi2s.bp";
     const mode_config_t config_t[] = {
         // clang-format off
         { "$.freq", &i2s_mode_config.freq, MODE_CONFIG_FORMAT_DECIMAL },
         { "$.bits", &i2s_mode_config.bits, MODE_CONFIG_FORMAT_DECIMAL },
+        { "$.gain", &i2s_mode_config.gain, MODE_CONFIG_FORMAT_DECIMAL },
         // clang-format off
     };    
 
-    if (storage_load_mode(config_file, config_t, count_of(config_t))) {
-        printf("\r\n\r\n%s%s%s\r\n", ui_term_color_info(), GET_T(T_USE_PREVIOUS_SETTINGS), ui_term_color_reset());
-        i2s_settings();
-        bool user_value;
-        if (!ui_prompt_bool(&result, true, true, true, &user_value)) {
+    // Detect interactive vs CLI mode by checking the primary flag
+    bp_cmd_status_t st = bp_cmd_flag(&i2s_setup_def, 'f', &new_freq);
+    if (st == BP_CMD_INVALID) return 0;
+    bool interactive = (st == BP_CMD_MISSING);
+
+    if (interactive) {
+        if (storage_load_mode(config_file, config_t, count_of(config_t))) {
+            printf("\r\n%s%s%s\r\n", ui_term_color_info(), GET_T(T_USE_PREVIOUS_SETTINGS), ui_term_color_reset());
+            i2s_settings();
+            int r = bp_cmd_yes_no_exit("");
+            if (r == BP_YN_EXIT) return 0; // exit
+            if (r == BP_YN_YES)  return 1; // use saved settings
+        }
+
+        // Prompt for frequency, loop until PIO can support the selected rate
+        do {
+            if (bp_cmd_prompt(&i2s_freq_range, &new_freq) != BP_CMD_OK) return 0;
+        } while (!i2s_update_pio_frequency(new_freq, false));
+
+        if (bp_cmd_prompt(&i2s_databits_range, &new_bits) != BP_CMD_OK) return 0;
+        if (bp_cmd_prompt(&i2s_gain_range, &new_gain) != BP_CMD_OK) return 0;
+    } else {
+        // CLI mode — validate frequency once
+        if (!i2s_update_pio_frequency(new_freq, false)) {
+            printf("Unsupported frequency: %u Hz\r\n", (unsigned)new_freq);
             return 0;
         }
-        if (user_value) {
-            return 1; // user said yes, use the saved settings
-        }
+
+        st = bp_cmd_flag(&i2s_setup_def, 'd', &new_bits);
+        if (st == BP_CMD_INVALID) return 0;
+
+        st = bp_cmd_flag(&i2s_setup_def, 'g', &new_gain);
+        if (st == BP_CMD_INVALID) return 0;
     }
 
-    uint32_t new_freq;
-    do {
-        // Show the user the menu and get the frequency
-        ui_prompt_uint32(&result, &i2s_menu[0], &new_freq);
-        if (result.exit) {
-            return 0; // user exited the menu
-        }
-    } while(!update_pio_frequency(new_freq, false)); 
-
-    uint32_t new_bits;
-    ui_prompt_uint32(&result, &i2s_menu[1], &new_bits);
-    if (result.exit) {
-        return 0;
-    }
-    i2s_mode_config.freq = new_freq; // save the frequency
+    i2s_mode_config.freq = new_freq;
     i2s_mode_config.bits = (uint8_t)new_bits;
+    i2s_mode_config.gain = new_gain;
 
     storage_save_mode(config_file, config_t, count_of(config_t));
 
@@ -175,8 +217,8 @@ uint32_t i2s_setup_exc(void) {
 #ifdef BP_PIO_SHOW_ASSIGNMENT
     printf("PIO: pio=%d, sm=%d, offset=%d\r\n", PIO_NUM(i2s_pio_config_in.pio), i2s_pio_config_in.sm, i2s_pio_config_in.offset);        
 #endif
-    // Initialize the I2S microphone PIO program
-    i2s_in_program_init(i2s_pio_config_in.pio, i2s_pio_config_in.sm, i2s_pio_config_in.offset, i2s_mode_config.freq, bio2bufiopin[BIO5], bio2bufiopin[BIO6]);
+    // Initialize the I2S microphone PIO program, it is enabled only while the loop command is running
+    i2s_in_program_init(i2s_pio_config_in.pio, i2s_pio_config_in.sm, i2s_pio_config_in.offset, bio2bufiopin[BIO5], bio2bufiopin[BIO6]);
 
     // 2. Claim IO pins that are used by your hardware/protocol
     // The Bus Pirate won't let the user manipulate these pins
@@ -188,7 +230,7 @@ uint32_t i2s_setup_exc(void) {
     system_bio_update_purpose_and_label(true, BIO6, BP_PIN_MODE, pin_labels[4]);
     system_bio_update_purpose_and_label(true, BIO7, BP_PIN_MODE, pin_labels[5]);
 
-    update_pio_frequency(i2s_mode_config.freq, true); // default sample rate
+    i2s_update_pio_frequency(i2s_mode_config.freq, true); // default sample rate
 
     pio_sm_set_enabled(i2s_pio_config_out.pio,  i2s_pio_config_out.sm, true);
 
@@ -199,6 +241,8 @@ uint32_t i2s_setup_exc(void) {
 
 // Cleanup any configuration on exit.
 void i2s_cleanup(void) {
+    pio_sm_set_enabled(i2s_pio_config_out.pio, i2s_pio_config_out.sm, false);
+    pio_sm_set_enabled(i2s_pio_config_in.pio, i2s_pio_config_in.sm, false);
     pio_remove_program(i2s_pio_config_out.pio, i2s_pio_config_out.program, i2s_pio_config_out.offset);
     pio_remove_program(i2s_pio_config_in.pio, i2s_pio_config_in.program, i2s_pio_config_in.offset);
     // 1. Disable any hardware you used
@@ -208,6 +252,9 @@ void i2s_cleanup(void) {
     system_bio_update_purpose_and_label(false, BIO0, BP_PIN_MODE, 0);
     system_bio_update_purpose_and_label(false, BIO1, BP_PIN_MODE, 0);
     system_bio_update_purpose_and_label(false, BIO2, BP_PIN_MODE, 0);
+    system_bio_update_purpose_and_label(false, BIO5, BP_PIN_MODE, 0);
+    system_bio_update_purpose_and_label(false, BIO6, BP_PIN_MODE, 0);
+    system_bio_update_purpose_and_label(false, BIO7, BP_PIN_MODE, 0);
     //printf("-i2s- cleanup()\r\n");
 }
 
@@ -245,24 +292,27 @@ void i2s_read(struct _bytecode* result, struct _bytecode* next) {
     result->data_message = message; // add a text decoration if you like
 }
 
+// Start the microphone input state machine at the beginning of a frame,
+// so the first word in the RX FIFO is always the left channel
+void i2s_in_start(void) {
+    PIO pio = i2s_pio_config_in.pio;
+    uint sm = i2s_pio_config_in.sm;
+    pio_sm_set_enabled(pio, sm, false);
+    pio_sm_clear_fifos(pio, sm);
+    pio_sm_restart(pio, sm);
+    pio_sm_clkdiv_restart(pio, sm);
+    pio_sm_exec(pio, sm, pio_encode_jmp(i2s_pio_config_in.offset + i2s_in_offset_entry_point));
+    pio_sm_set_enabled(pio, sm, true);
+}
+
+void i2s_in_stop(void) {
+    pio_sm_set_enabled(i2s_pio_config_in.pio, i2s_pio_config_in.sm, false);
+    pio_sm_clear_fifos(i2s_pio_config_in.pio, i2s_pio_config_in.sm);
+}
+
 // Handler for mode START when user enters the '[' key
 void i2s_start(struct _bytecode* result, struct _bytecode* next) {
     static const char message[] = "-i2s- start()"; // The message to show the user
-    
-    uint32_t cnt=0;
-    while(!pio_sm_is_rx_fifo_empty(i2s_pio_config_in.pio, i2s_pio_config_in.sm)) {
-        // Clear the RX FIFO before starting to read data
-        pio_sm_get_blocking(i2s_pio_config_in.pio, i2s_pio_config_in.sm);
-    }
-    pio_sm_set_enabled(i2s_pio_config_in.pio,  i2s_pio_config_in.sm, true);
-    do{
-        if(!pio_sm_is_rx_fifo_empty(i2s_pio_config_in.pio, i2s_pio_config_in.sm)) {
-            pio_sm_put_blocking(i2s_pio_config_out.pio, i2s_pio_config_out.sm, ((pio_sm_get(i2s_pio_config_in.pio, i2s_pio_config_in.sm)>>(7+8)) & 0xFFFF));
-            cnt++;
-        }
-    }while(cnt<(44100 * 10)); // wait for 10 seconds of data 
-    pio_sm_set_enabled(i2s_pio_config_in.pio,  i2s_pio_config_in.sm, false);
-
 
     result->data_message = message; // return a reference to the message to show the user
 }

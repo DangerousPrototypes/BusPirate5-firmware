@@ -1,3 +1,17 @@
+/**
+ * @file hwspi.c
+ * @brief Hardware SPI peripheral implementation.
+ * @details Uses RP2040/RP2350 PL022 SPI peripheral for high-speed SPI communication.
+ *          Provides buffered I/O integration and multiple frame format support.
+ *          
+ *          Features:
+ *          - Data width: 4-16 bits
+ *          - Clock polarity and phase control
+ *          - Motorola, TI, and Microwire frame formats
+ *          - Full-duplex operation
+ *          - Integrated with bio (buffered I/O) system
+ */
+
 #include <stdio.h>
 #include "pico/stdlib.h"
 #include <stdint.h>
@@ -6,7 +20,13 @@
 #include "pirate/bio.h"
 #include "pirate/hwspi.h"
 
-void hwspi_init(uint8_t data_bits, uint8_t cpol, uint8_t cpha) {
+void hwspi_init(uint8_t data_bits, uint8_t cpol, uint8_t cpha, bool cs_idle) {
+    // CS first, at its idle level. Until now the pins have floated, which can select a
+    // target with no pull-up on CS; with CPOL=1 the step of SCK to its idle level below
+    // would then be a rising edge the target clocks in.
+    bio_set_function(M_SPI_CS, GPIO_FUNC_SIO);
+    bio_put(M_SPI_CS, cs_idle);
+    bio_output(M_SPI_CS);
     // set buffers to correct position
     bio_buf_output(M_SPI_CLK); // sck
     bio_buf_output(M_SPI_CDO); // tx
@@ -16,10 +36,6 @@ void hwspi_init(uint8_t data_bits, uint8_t cpol, uint8_t cpha) {
     bio_set_function(M_SPI_CLK, GPIO_FUNC_SPI); // sck
     bio_set_function(M_SPI_CDO, GPIO_FUNC_SPI); // tx
     bio_set_function(M_SPI_CDI, GPIO_FUNC_SPI); // rx
-    // cs
-    bio_set_function(M_SPI_CS, GPIO_FUNC_SIO);
-    bio_output(M_SPI_CS);
-    hwspi_deselect();
 }
 
 void hwspi_deinit(void) {

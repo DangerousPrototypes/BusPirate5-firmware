@@ -1,3 +1,18 @@
+/**
+ * @file storage.c
+ * @brief Flash storage and FAT filesystem implementation.
+ * @details Provides FatFS wrapper for persistent storage:
+ *          - Onboard SPI flash (BP5 Rev10+)
+ *          - TF/microSD card with hot-plug detection (BP5 Rev8/Rev9)
+ *          
+ *          Features:
+ *          - Automatic mount/unmount on card insertion/removal
+ *          - JSON-based configuration file persistence
+ *          - Binary data logging with automatic file rollover
+ *          - Directory listing and file operations
+ *          - FAT12/FAT16/FAT32/exFAT support via FatFS
+ */
+
 #include <stdio.h>
 #include <string.h>
 #include <stdbool.h>
@@ -9,6 +24,9 @@
 #include "hardware/timer.h"
 #include "fatfs/ff.h"
 #include "fatfs/diskio.h"
+#ifdef BP_HW_STORAGE_NAND
+#include "nand2/nand_ftl_diskio.h"
+#endif
 #include "pirate/bio.h"
 #include "ui/ui_prompt.h"
 #include "ui/ui_parse.h"
@@ -69,12 +87,18 @@ void storage_init(void) {
 
 uint8_t storage_mount(void) {
     FRESULT fr; /* FatFs return code */
+    // The USB host may have modified the volume since we last used it, so any cached sector our FatFs
+    // instance still holds is stale. Discard it: f_mount() would otherwise flush a dirty window back
+    // over the host's changes (sync_window() in ff.c) before re-reading the boot sector.
+    fs.wflag = 0;
+    fs.winsect = (LBA_t)0 - 1;
     fr = f_mount(&fs, "", 1);
     if (fr != FR_OK) {
         system_config.storage_available = 0;
         system_config.storage_mount_error = fr;
     } else {
         system_config.storage_available = 1;
+        system_config.storage_mount_error = 0;  // Clear error on success
         system_config.storage_fat_type = fs.fs_type;
         system_config.storage_size = fs.csize * fs.n_fatent * BP_FLASH_DISK_BLOCK_SIZE * 1E-9; // 2048E-9; //512E-9;
     }
@@ -89,6 +113,12 @@ void storage_unmount(void) {
     system_config.storage_mount_error = 0;
     #ifdef BP_HW_STORAGE_TFCARD
         printf("Storage removed\r\n");
+    #endif
+}
+
+void storage_idle_service(void) {
+    #ifdef BP_HW_STORAGE_NAND
+        diskio_idle_service();
     #endif
 }
 
@@ -268,12 +298,71 @@ bool storage_ls(const char* location, const char* ext, const uint8_t flags) {
     }
 
     nfile = ndir = 0;
+
+    /* ── Pass 1: directories (listed first, like ls --group-directories-first) ── */
     for (;;) {
-        fr = f_readdir(&dir, &fno); /* Read a directory item */
+        fr = f_readdir(&dir, &fno);
         if (fr != FR_OK || fno.fname[0] == 0) {
-            break; /* Error or end of dir */
+            break;
         }
-        strlwr(fno.fname); // FAT16 is only UPPERCASE, make it lower to be easy on the eyes...
+        if (!(fno.fattrib & AM_DIR)) {
+            continue; /* skip files on this pass */
+        }
+        /* skip hidden/system unless LS_HIDDEN */
+        if (!(flags & LS_HIDDEN) && (fno.fattrib & (AM_HID | AM_SYS))) {
+            continue;
+        }
+        strlwr(fno.fname);
+        if (!(flags & LS_DIRS)) {
+            ndir++;
+            continue;
+        }
+        if (flags & LS_LONG) {
+            /* long format: size  date  time  name/ */
+            int year  = ((fno.fdate >> 9) & 0x7F) + 1980;
+            int month = (fno.fdate >> 5) & 0x0F;
+            int day   = fno.fdate & 0x1F;
+            int hour  = (fno.ftime >> 11) & 0x1F;
+            int min   = (fno.ftime >> 5) & 0x3F;
+            printf("%s       -  %s%4d-%02d-%02d %02d:%02d  %s%s/%s\r\n",
+                   ui_term_color_prompt(),
+                   ui_term_color_grey(),
+                   year, month, day, hour, min,
+                   ui_term_color_info(),
+                   fno.fname,
+                   ui_term_color_reset());
+        } else if (flags & LS_SIZE) {
+            /* legacy size mode (backward compat) */
+            printf("%s       -  %s%s/%s\r\n",
+                   ui_term_color_prompt(),
+                   ui_term_color_info(),
+                   fno.fname,
+                   ui_term_color_reset());
+        } else {
+            /* short format: name/ */
+            printf("%s%s/%s\r\n",
+                   ui_term_color_info(),
+                   fno.fname,
+                   ui_term_color_reset());
+        }
+        ndir++;
+    }
+
+    /* ── Pass 2: files ── */
+    f_rewinddir(&dir);
+    for (;;) {
+        fr = f_readdir(&dir, &fno);
+        if (fr != FR_OK || fno.fname[0] == 0) {
+            break;
+        }
+        if (fno.fattrib & AM_DIR) {
+            continue; /* skip dirs on this pass */
+        }
+        /* skip hidden/system unless LS_HIDDEN */
+        if (!(flags & LS_HIDDEN) && (fno.fattrib & (AM_HID | AM_SYS))) {
+            continue;
+        }
+        strlwr(fno.fname);
         if (ext) {
             int fname_len = strlen(fno.fname);
             int ext_len = strlen(ext);
@@ -283,24 +372,38 @@ bool storage_ls(const char* location, const char* ext, const uint8_t flags) {
                 }
             }
         }
-        if (fno.fattrib & AM_DIR) { /* Directory */
-            if (flags & LS_DIRS) {
-                printf("%s   <DIR>   %s%s%s\r\n",
-                       ui_term_color_prompt(),
-                       ui_term_color_info(),
-                       fno.fname,
-                       ui_term_color_reset());
-            }
-            ndir++;
-        } else { /* File */
-            if (flags & LS_FILES) {
-                if (flags & LS_SIZE) {
-                    printf("%s%10u ", ui_term_color_prompt(), fno.fsize);
-                }
-            }
-            printf("%s%s%s\r\n", ui_term_color_info(), fno.fname, ui_term_color_reset());
+        if (!(flags & LS_FILES)) {
             nfile++;
+            continue;
         }
+        if (flags & LS_LONG) {
+            /* long format: size  date  time  name */
+            int year  = ((fno.fdate >> 9) & 0x7F) + 1980;
+            int month = (fno.fdate >> 5) & 0x0F;
+            int day   = fno.fdate & 0x1F;
+            int hour  = (fno.ftime >> 11) & 0x1F;
+            int min   = (fno.ftime >> 5) & 0x3F;
+            printf("%s%8u  %s%4d-%02d-%02d %02d:%02d  %s%s%s\r\n",
+                   ui_term_color_prompt(),
+                   (unsigned)fno.fsize,
+                   ui_term_color_grey(),
+                   year, month, day, hour, min,
+                   ui_term_color_reset(),
+                   fno.fname,
+                   ui_term_color_reset());
+        } else if (flags & LS_SIZE) {
+            /* legacy size mode (backward compat) */
+            printf("%s%8u  %s%s%s\r\n",
+                   ui_term_color_prompt(),
+                   (unsigned)fno.fsize,
+                   ui_term_color_reset(),
+                   fno.fname,
+                   ui_term_color_reset());
+        } else {
+            /* short format: name only */
+            printf("%s%s\r\n", fno.fname, ui_term_color_reset());
+        }
+        nfile++;
     }
     f_closedir(&dir);
     if (flags & LS_SUMM) {

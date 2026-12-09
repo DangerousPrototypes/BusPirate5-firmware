@@ -1,7 +1,7 @@
 struct _pio_config {
     PIO pio;
     uint sm;
-    uint offset;
+    int offset;
     const struct pio_program* program;
 };
 

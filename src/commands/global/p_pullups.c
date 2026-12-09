@@ -1,15 +1,37 @@
+/**
+ * @file p_pullups.c
+ * @brief Programmable pullup/pulldown resistor command implementation.
+ * @details Implements the p/P commands for controlling pullup/pulldown resistors:
+ *          - p: Disable all pullups/pulldowns
+ *          - P: Enable pullups with configuration
+ *          
+ *          Command syntax (BP5 Rev10+ with I2C resistor network):
+ *          - P [value] [-d] [-p <pins>]
+ *          - Values: OFF, 1.3K, 1.5K, 1.8K, 2.2K, 3.2K, 4.7K, 10K, 100K, 1M (down only)
+ *          - -d: Pull down instead of pull up
+ *          - -p: Specify pins (e.g., -p 0123 for pins 0-3)
+ *          
+ *          Hardware implementation:
+ *          - Uses two MCP23017 I2C I/O expanders
+ *          - Four resistors per pin (2.2K, 4.7K, 10K, 100K, 1M (down only))
+ *          - Values achieved by parallel combination
+ *          - Direction controlled separately (pullup vs pulldown)
+ */
+
 #include <stdio.h>
 #include <string.h>
 #include "pico/stdlib.h"
 #include "pirate.h"
 #include "system_config.h"
 #include "command_struct.h"
-#include "ui/ui_cmdln.h"    // This file is needed for the command line parsing functions
 #include "ui/ui_term.h"
 #include "ui/ui_help.h"
 #include "pirate/amux.h"
 #include "pirate/pullup.h"
-#include "hardware/i2c.h"
+#include "lib/bp_args/bp_cmd.h"
+#if BP_HW_PULLX
+    #include "hardware/i2c.h"
+#endif
 
 
 #if BP_HW_PULLX
@@ -22,10 +44,32 @@ const char* const p_usage[] = {
     "Disable: p",
 };
 
-const struct ui_help_options p_options[] = {
-    { 1, "", T_HELP_GCMD_P }, // command help
-    { 0, "p", T_CONFIG_DISABLE },
-    { 0, "P", T_CONFIG_ENABLE },
+static const bp_command_opt_t pullx_opts[] = {
+    { "down", 'd', BP_ARG_NONE, NULL, 0, NULL },
+    { "pins", 'p', BP_ARG_REQUIRED, "01234567", 0, NULL },
+    { 0 }
+};
+
+static const bp_command_positional_t pullx_positionals[] = {
+    { "value", NULL, 0, false, NULL },
+    { 0 }
+};
+
+const bp_command_def_t pullups_enable_def = {
+    .name = "P",
+    .description = T_HELP_GCMD_P,
+    .opts = pullx_opts,
+    .positionals = pullx_positionals,
+    .positional_count = 1,
+    .usage = p_usage,
+    .usage_count = count_of(p_usage),
+};
+
+const bp_command_def_t pullups_disable_def = {
+    .name = "p",
+    .description = T_HELP_GCMD_P,
+    .usage = p_usage,
+    .usage_count = count_of(p_usage),
 };
 #else
 const char* const p_usage[] = {
@@ -34,10 +78,18 @@ const char* const p_usage[] = {
     "Enable: P",
 };
 
-const struct ui_help_options p_options[] = {
-    { 1, "", T_HELP_GCMD_P }, // command help
-    { 0, "p", T_CONFIG_DISABLE },
-    { 0, "P", T_CONFIG_ENABLE },
+const bp_command_def_t pullups_enable_def = {
+    .name = "P",
+    .description = T_HELP_GCMD_P,
+    .usage = p_usage,
+    .usage_count = count_of(p_usage),
+};
+
+const bp_command_def_t pullups_disable_def = {
+    .name = "p",
+    .description = T_HELP_GCMD_P,
+    .usage = p_usage,
+    .usage_count = count_of(p_usage),
 };
 #endif
 
@@ -113,7 +165,7 @@ const struct ui_help_options p_options[] = {
         //search for trailing arguments
         char action_str[9]; // somewhere to store the parameter string
         bool r_found = false; // default pullup value (10K)
-        if (cmdln_args_string_by_position(1, sizeof(action_str), action_str)) {
+        if (bp_cmd_get_positional_string(&pullups_enable_def, 1, action_str, sizeof(action_str))) {
             strupr(action_str);
             for(uint8_t i=0; i<count_of(pullx_options); i++) {
                 if (strcmp(action_str, pullx_options[i].name) == 0) {
@@ -132,15 +184,14 @@ const struct ui_help_options p_options[] = {
         }
 
         //pull up is the default
-        if(cmdln_args_find_flag('d')) {
+        if(bp_cmd_find_flag(&pullups_enable_def, 'd')) {
             (*direction) = 0;
         }else{
             (*direction) = 1;
         }
 
-        command_var_t arg;
         (*pin_args)=0;
-        if(cmdln_args_find_flag_string('p',&arg, sizeof(action_str), action_str)) {
+        if(bp_cmd_get_string(&pullups_enable_def, 'p', action_str, sizeof(action_str))) {
             for(uint8_t i=0; i<sizeof(action_str); i++) {
                 if(action_str[i]==0) break;
                 if(action_str[i] < '0' || action_str[i] > '7') {
@@ -164,31 +215,13 @@ void pullups_enable(void) {
 }
 
 void pullups_enable_handler(struct command_result* res) {
-    if (ui_help_show(res->help_flag, p_usage, count_of(p_usage), &p_options[0], count_of(p_options))) {
+    if (bp_cmd_help_check(&pullups_enable_def, res->help_flag)) {
         #if BP_HW_PULLX
             pullx_show_values();
             pullx_show_settings();
         #endif
         return;
     }
-
-    #include "pirate/ioexpander.h"
-    // test for xl9555
-    uint8_t level[2] = {0,0};
-    uint8_t dir[2]= {0, 0b00010000};
-    if(cmdln_args_find_flag('t')){
-        printf("%d\r\n", amux_read(HW_ADC_MUX_VUSB));
-        /*level[1] =0b00000011;
-        //xl9555_write_wait_error(level,dir);
-        ioexp_clear_set(IOEXP_DISPLAY_BACKLIGHT, 0x00);*/
-        return;
-    }
-
-    if(cmdln_args_find_flag('s')){
-        level[1] =0b00000010;
-        ioexp_clear_set(0x00, IOEXP_DISPLAY_BACKLIGHT);
-        return;
-    }    
 
     #if BP_HW_PULLX
         uint8_t pullx;
@@ -260,21 +293,17 @@ void pullups_enable_handler(struct command_result* res) {
 
     ui_help_sanity_check(true, 0x00);
 
-    //if (hw_adc_raw[HW_ADC_MUX_VREF_VOUT] < 250){
-        
-        //printf(
-        //    "\r\nWarning: no/low voltage detected.\r\nEnable power supply (W) or attach external supply to Vout/Vref");
-    //}
 }
 
 void pullups_disable(void) {   
     system_config.pullup_enabled = 0;
     system_config.info_bar_changed = true;
+    // on pull-x any pins without up/down get 1M pull down automatically.
     pullup_disable();
 }
 
 void pullups_disable_handler(struct command_result* res) {
-    if (ui_help_show(res->help_flag, p_usage, count_of(p_usage), &p_options[0], count_of(p_options))) {
+    if (bp_cmd_help_check(&pullups_disable_def, res->help_flag)) {
         return;
     }
 

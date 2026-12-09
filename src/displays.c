@@ -1,3 +1,20 @@
+/**
+ * @file displays.c
+ * @brief Display mode management and dispatch table
+ * 
+ * This file implements the display system for Bus Pirate, managing different
+ * LCD display modes including:
+ * - Default mode: Shows pin voltages and labels
+ * - Scope mode: Real-time oscilloscope display
+ * - Disabled mode: Screen off for power saving
+ * 
+ * Each display mode provides setup, cleanup, settings, and update callbacks
+ * for managing the 240x320 IPS LCD.
+ * 
+ * @author Bus Pirate Project
+ * @date 2024-2026
+ */
+
 #include <stdint.h>
 #include "pico/stdlib.h"
 #include "pirate.h"
@@ -8,9 +25,26 @@
 #include "displays.h"
 
 #include "display/default.h"
+#include "display/disabled.h"
 #ifdef BP_USE_SCOPE
 #include "display/scope.h"
 #endif
+
+/**
+ * @brief Display mode dispatch table
+ * 
+ * This table defines all available LCD display modes and their callbacks.
+ * Each entry specifies:
+ * - Periodic service function (for polling/updates)
+ * - Setup and cleanup functions
+ * - Settings display function
+ * - Help text function
+ * - Friendly name for UI
+ * - Mode-specific commands
+ * - LCD update function
+ * 
+ * @note MAXDISPLAY is defined in displays.h
+ */
 
 struct _display displays[MAXDISPLAY] = {
     {
@@ -37,6 +71,17 @@ struct _display displays[MAXDISPLAY] = {
         scope_lcd_update, // scope screen write
     },
 #endif
+    {
+        noperiodic,               // service to regular poll whether a byte ahs arrived
+        disp_disabled_setup,      // setup UI
+        disp_disabled_setup_exc,  // real setup
+        disp_disabled_cleanup,    // cleanup for HiZ
+        disp_disabled_settings,   // display settings
+        0,                        // display small help about the protocol
+        "Disabled (Screen Off)",  // friendly name (promptname)
+        0,                        // scope specific commands
+        disp_disabled_lcd_update, // screen write
+    },
 };
 /* For Emacs:
  * Local Variables:

@@ -5,6 +5,7 @@
 #include "pirate/amux.h"
 #include "command_struct.h"
 #include "display/scope.h"
+#include "pirate/psu.h"
 
 static char voltages_value[HW_PINS - 1][4];
 static uint32_t voltages_update_mask[3];
@@ -34,6 +35,10 @@ bool monitor_get_current_ptr(char** c) {
 
 // check if each digit of the voltage value (in ASCII) changed. digits numbered as 2.0
 bool monitor_get_voltage_char(uint8_t pin, uint8_t digit, char* c) {
+    if (pin >= count_of(voltages_value) || digit >= 4) {
+        *c = '?';
+        return false;
+    }
     *c = voltages_value[pin][digit];
     if (voltages_update_mask[digit] & (1u << pin)) {
         return true;
@@ -43,6 +48,10 @@ bool monitor_get_voltage_char(uint8_t pin, uint8_t digit, char* c) {
 }
 
 bool monitor_get_voltage_ptr(uint8_t pin, char** c) {
+    if (pin >= count_of(voltages_value)) {
+        *c = NULL;
+        return false;
+    }
     *c = voltages_value[pin];
     if (voltages_update_mask[0] || voltages_update_mask[2]) {
         return true;
@@ -102,11 +111,20 @@ bool monitor_current_changed(void) {
     return (bool)current_update_mask;
 }
 
-bool monitor(bool current_sense) {
+bool monitor(void) {
     char c;
 
+    bool current_sense = psu_status.enabled;
+    
     // TODO hw_adc helper functions - do conversion on request, and cache it????
     if (scope_running) { // scope is using the analog subsystem
+        return 0;
+    }
+
+    // The sweep walks the analog mux across every IO pin. On boards where the
+    // mux is driven through the 595 shift register each channel change is slow,
+    // so an active bus can be loaded for milliseconds at a time.
+    if (system_config.binmode_suppress_monitor) {
         return 0;
     }
 

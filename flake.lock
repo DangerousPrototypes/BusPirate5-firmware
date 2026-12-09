@@ -1,0 +1,65 @@
+{
+  "nodes": {
+    "ansi-colours": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1689380286,
+        "narHash": "sha256-35QJIHShtwuL9SmI2fOHjAG6knediD2JZKV/QNmjrPk=",
+        "owner": "mina86",
+        "repo": "ansi_colours",
+        "rev": "84c64b3d560b51a15a9889f30ebb977815d3945e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "mina86",
+        "ref": "v1.2.2",
+        "repo": "ansi_colours",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1796087880,
+        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "pico-sdk": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1753763866,
+        "narHash": "sha256-8ubZW6yQnUTYxQqYI6hi7s3kFVQhe5EaxVvHmo93vgk=",
+        "ref": "refs/tags/2.2.0",
+        "rev": "a1438dff1d38bd9c65dbd693f0e5db4b9ae91779",
+        "revCount": 1208,
+        "submodules": true,
+        "type": "git",
+        "url": "https://github.com/raspberrypi/pico-sdk"
+      },
+      "original": {
+        "ref": "refs/tags/2.2.0",
+        "submodules": true,
+        "type": "git",
+        "url": "https://github.com/raspberrypi/pico-sdk"
+      }
+    },
+    "root": {
+      "inputs": {
+        "ansi-colours": "ansi-colours",
+        "nixpkgs": "nixpkgs",
+        "pico-sdk": "pico-sdk"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

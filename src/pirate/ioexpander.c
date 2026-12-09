@@ -29,7 +29,7 @@ struct ioexp_func_t {
         .read_bit = xl9555_read_bit,
     };
 #else
-    #error "Platform not speficied in ioexpander.c"
+    #error "Platform not specified in ioexpander.c"
 #endif  
 
 

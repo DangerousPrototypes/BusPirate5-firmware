@@ -1,3 +1,23 @@
+/**
+ * @file binmodes.c
+ * @brief Binary mode management and dispatch table
+ * 
+ * This file implements the binary mode system for Bus Pirate, which provides
+ * direct protocol access without the command-line interface. Binary modes include:
+ * - SUMP Logic Analyzer
+ * - DirtyProto (legacy Bus Pirate 4 protocol)
+ * - Arduino CH32V003 programmer
+ * - FALAIO (logic analyzer)
+ * - IRtoy modes (IRMAN, AIR)
+ * - BPIO (Binary Protocol IO)
+ * - Bus Pirate v3 unbrick (writes its bootloader v4.6 over ICSP)
+ * 
+ * Each mode can configure terminal locking, power supply, pullups, and cleanup behavior.
+ * 
+ * @author Bus Pirate Project
+ * @date 2024-2026
+ */
+
 #include <string.h>
 #include "pico/stdlib.h"
 #include "pirate.h"
@@ -14,6 +34,7 @@
 #include "binmode/falaio.h"
 #include "binmode/irtoy-irman.h"
 #include "binmode/irtoy-air.h"
+#include "binmode/bp3unbrick.h"
 #include "lib/arduino-ch32v003-swio/arduino_ch32v003.h"
 #include "pirate/storage.h" // File system related
 #include "usb_rx.h"
@@ -22,6 +43,16 @@
 #include "ui/ui_term.h"
 #include "tusb.h"
 
+/**
+ * @brief Lock or unlock the terminal during binary mode operation
+ * 
+ * When locked, the terminal displays a message and prevents command input.
+ * This is used by binary modes that need exclusive access to the USB/UART interface.
+ * 
+ * @param lock true to lock terminal, false to unlock
+ * 
+ * @note Only displays messages if USB CDC is connected
+ */
 void binmode_terminal_lock(bool lock) {
     system_config.binmode_lock_terminal = lock;
     if (!tud_cdc_n_connected(0)) {
@@ -34,9 +65,26 @@ void binmode_terminal_lock(bool lock) {
     }
 }
 
+/**
+ * @brief Null function placeholder for unused binmode callbacks
+ * 
+ * Used in the binmode dispatch table when a particular callback
+ * is not needed by a specific binary mode.
+ */
 void binmode_null_func_void(void) {
     return;
 }
+
+/**
+ * @brief Binary mode dispatch table
+ * 
+ * This table defines all available binary modes and their configuration:
+ * - Terminal locking behavior
+ * - Configuration save capability
+ * - Mode switching behavior
+ * - Power supply and pullup defaults
+ * - Setup, service, and cleanup callbacks
+ */
 
 const binmode_t binmodes[] = {
     {
@@ -131,6 +179,21 @@ const binmode_t binmodes[] = {
         .binmode_cleanup = irtoy_air_cleanup,
         .binmode_service = irtoy_air_service,
     },
+    {
+        // runs once from the binmode command (setup message), then the default binmode comes back
+        .lock_terminal = false,
+        .can_save_config = false,
+        .reset_to_hiz = false, // bp3unbrick_setup() leaves the mode, io_reference() checks the supply
+        .pullup_enabled = false,
+        .psu_en_voltage = 0,
+        .psu_en_current = 0,
+        .button_to_exit = false,
+        .binmode_name = bp3unbrick_name,
+        .binmode_setup = bp3unbrick_setup,
+        .binmode_setup_message = bp3unbrick_run,
+        .binmode_service = binmode_null_func_void,
+        .binmode_cleanup = bp3unbrick_cleanup,
+    },
 };
 
 inline void binmode_setup(void) {
@@ -143,8 +206,8 @@ inline void binmode_setup(void) {
     // optional reset to HiZ
     if(binmodes[system_config.binmode_select].reset_to_hiz) {
         modes[system_config.mode].protocol_cleanup();
-        system_config.mode = 0;
-        modes[system_config.mode].protocol_setup();
+        system_config.mode = HIZ;
+        modes[HIZ].protocol_setup_exc(); // disables power supply, pull-ups etc.
     }
 
     //voltage and current 
@@ -153,7 +216,7 @@ inline void binmode_setup(void) {
         if(binmodes[system_config.binmode_select].psu_en_current==0) {
             i_override = true;
         }
-        psucmd_enable(binmodes[system_config.binmode_select].psu_en_voltage, binmodes[system_config.binmode_select].psu_en_current, i_override);
+        psucmd_enable(binmodes[system_config.binmode_select].psu_en_voltage, binmodes[system_config.binmode_select].psu_en_current, i_override, 100);
         //system_pin_update_purpose_and_label(true, BP_VOUT, BP_PIN_VOUT, ui_const_pin_states[1]);
         //monitor_clear_current(); // reset current so the LCD gets all characters
      }
@@ -175,8 +238,8 @@ inline void binmode_service(void) {
             binmode_cleanup();
             system_config.binmode_select = 0;
             binmode_setup();
-            system_config.mode = 0;
-            modes[system_config.mode].protocol_setup();
+            system_config.mode = HIZ;
+            modes[HIZ].protocol_setup_exc();
             return;
         }
     }

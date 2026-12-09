@@ -34,8 +34,6 @@ set(buspirate_common
         system_monitor.c
 
         #flatcc test
-        commands/global/flat.h 
-        commands/global/flat.c 
         bpio_builder.h
         bpio_reader.h
         bpio_verifier.h
@@ -142,6 +140,7 @@ set(buspirate_common
         pirate/amux.c
         pirate/rgb.h
         pirate/rgb.c
+        pirate/hardfault.c
         pirate/intercore_helpers.c
         pirate/file.h 
         pirate/file.c
@@ -173,6 +172,12 @@ set(buspirate_common
         commands/global/a_auxio.c
         commands/global/dummy.c
         commands/global/dummy.h
+        commands/global/hash.c
+        commands/global/hash.h
+        commands/global/menu_demo.c
+        commands/global/menu_demo.h
+        commands/global/txtest.c
+        commands/global/txtest.h
         commands/global/disk.c
         commands/global/disk.h
         commands/global/v_adc.c
@@ -187,8 +192,21 @@ set(buspirate_common
         commands/global/macro.h
         commands/global/script.c
         commands/global/script.h
-        commands/global/tutorial.c
-        commands/global/tutorial.h
+        commands/global/edit.c
+        commands/global/edit.h
+        lib/kilo/kilo_build.c
+        lib/kilo/kilo_compat.c
+        lib/kilo/kilo_compat.h
+        commands/global/hexedit.c
+        commands/global/hexedit.h
+        lib/hx/hx_build.c
+        lib/hx/hx_compat.h
+        lib/vt100_keys/vt100_keys.c
+        lib/vt100_keys/vt100_keys.h
+        lib/vt100_menu/vt100_menu.c
+        lib/vt100_menu/vt100_menu.h
+        ui/ui_cmd_menu.c
+        ui/ui_cmd_menu.h
         commands/global/button_scr.c
         commands/global/button_scr.h
         commands/global/smps.c
@@ -205,10 +223,52 @@ set(buspirate_common
         commands/global/image.h
         commands/global/dump.c
         commands/global/dump.h
-        commands/global/ovrclk.c 
-        commands/global/ovrclk.h   
-        commands/global/hex.c     
+        commands/global/ovrclk.c
+        commands/global/ovrclk.h
+        commands/global/hex.c
         commands/global/hex.h
+        commands/global/nand.c
+        commands/global/nand.h
+        commands/global/game_engine.c
+        commands/global/game_engine.h
+        commands/global/life.c
+        commands/global/life.h
+        commands/global/snake.c
+        commands/global/snake.h
+        commands/global/game2048.c
+        commands/global/game2048.h
+        commands/global/tictactoe.c
+        commands/global/tictactoe.h
+        commands/global/hangman.c
+        commands/global/hangman.h
+        commands/global/mines.c
+        commands/global/mines.h
+        commands/global/bricks.c
+        commands/global/bricks.h
+        commands/global/drop4.c
+        commands/global/drop4.h
+        commands/global/fleet.c
+        commands/global/fleet.h
+        commands/global/worm.c
+        commands/global/worm.h
+        commands/global/pcbrun.c
+        commands/global/pcbrun.h
+        commands/global/invaders.c
+        commands/global/invaders.h
+        commands/global/sigride.c
+        commands/global/sigride.h
+        commands/global/stkover.c
+        commands/global/stkover.h
+        commands/global/crossflash.c
+        commands/global/crossflash.h
+        commands/global/cryptocrack.c
+        commands/global/cryptocrack.h
+        commands/global/wiretrace.c
+        commands/global/wiretrace.h
+        commands/global/logicgates.c
+        commands/global/logicgates.h
+        commands/global/rogueprobe.c
+        commands/global/rogueprobe.h
         commands/eeprom/eeprom_base.h
         commands/eeprom/eeprom_base.c
         
@@ -229,6 +289,8 @@ set(buspirate_common
         pirate/onewire_library.c
         commands/eeprom/eeprom_1wire.h
         commands/eeprom/eeprom_1wire.c
+        commands/global/jep106_lookup.c
+        commands/global/jep106_lookup.h
 
         # UART
         mode/hwuart.h
@@ -272,10 +334,26 @@ set(buspirate_common
         lib/tsl2561/driver_tsl2561.h
         commands/i2c/sniff.c 
         commands/i2c/sniff.h
-        commands/i2c/ddr.c
-        commands/i2c/ddr.h
+        commands/i2c/ddr5.c
+        commands/i2c/ddr5.h
+        commands/i2c/ddr4.c
+        commands/i2c/ddr4.h        
         commands/eeprom/eeprom_i2c.c 
         commands/eeprom/eeprom_i2c.h
+        commands/eeprom/eeprom_i2c_gui.c
+        commands/eeprom/eeprom_i2c_gui.h
+        commands/i2c/i2c.c
+        commands/i2c/i2c.h
+        commands/i2c/usbpdo.c 
+        commands/i2c/usbpdo.h
+        commands/i2c/usbpd.c 
+        commands/i2c/usbpd.h
+        lib/ap33772s/ap33772s.c
+        lib/ap33772s/ap33772s.h 
+        lib/mpu6050_light/mpu6050_light.h
+        lib/mpu6050_light/mpu6050_light.c
+        commands/i2c/mpu6050.c
+        commands/i2c/mpu6050.h
 
         # SPI
         mode/hwspi.c
@@ -286,8 +364,10 @@ set(buspirate_common
         commands/spi/flash.h
         commands/spi/spiflash.h
         commands/spi/spiflash.c
-        commands/spi/sniff.c
-        commands/spi/sniff.h
+        #commands/spi/sniff.c
+        #commands/spi/sniff.h
+#        commands/spi/universalprogrammer.h
+#        commands/spi/universalprogrammer.c
         lib/sfud/inc/sfud.h
         lib/sfud/inc/sfud.c
         lib/sfud/inc/sfud_cfg.h
@@ -350,13 +430,45 @@ set(buspirate_common
         lib/bluetag/src/blueTag.h
         lib/bluetag/src/jep106.inc
 
+        # PS2
+        mode/ps2.h
+        mode/ps2.c
+
+        # USB
+        mode/usb.h
+        mode/usb.c
+
         # DUMMY MODE
         mode/dummy1.c
         mode/dummy1.h 
-
+        
+        # UNIVERSAL PROGRAMMER MODE
+        mode/up.c
+        mode/up.h
+        commands/up/test.c
+        commands/up/test.h
+	commands/up/logicic.c
+	commands/up/logicic.h
+	commands/up/pic.c
+	commands/up/pic.h
+	commands/up/ram.c
+	commands/up/ram.h
+	commands/up/display.c
+	commands/up/display.h
+	commands/up/spirom.c
+	commands/up/spirom.h
+	commands/up/eprom.c
+	commands/up/eprom.h
+	commands/up/buffer.c
+	commands/up/buffer.h
+	lib/crc/crc_crc16.c
+	lib/crc/crc_crc32.c
+	lib/crc/crc_crc32_2.c
+	lib/crc/crc_crc32c.c
+	lib/crc/crc_zip.c
+	lib/crc/crc.h
+	
         # UI
-        ui/ui_button.c
-        ui/ui_button.h
         ui/ui_cmdln.c
         ui/ui_cmdln.h
         ui/ui_process.h
@@ -364,6 +476,12 @@ set(buspirate_common
         ui/ui_flags.h
         ui/ui_parse.c
         ui/ui_parse.h
+        lib/bp_number/bp_number.c
+        lib/bp_number/bp_number.h
+        lib/bp_args/bp_cmd.c
+        lib/bp_args/bp_cmd.h
+        lib/bp_args/bp_cmd_linenoise.c
+        lib/bp_args/bp_cmd_linenoise.h
         ui/ui_prompt.h
         ui/ui_prompt.c
         ui/ui_mode.c
@@ -372,7 +490,6 @@ set(buspirate_common
         ui/ui_display.h
         ui/ui_info.h
         ui/ui_info.c
-        ui/ui_format.c
         ui/ui_format.c
         ui/ui_init.c
         ui/ui_init.h
@@ -384,12 +501,28 @@ set(buspirate_common
         ui/ui_help.h
         ui/ui_term.c
         ui/ui_term.h
+        ui/ui_term_linenoise.c
+        ui/ui_term_linenoise.h
         ui/ui_statusbar.c
         ui/ui_statusbar.h
+        ui/ui_toolbar.c
+        ui/ui_toolbar.h
+        ui/ui_pin_render.c
+        ui/ui_pin_render.h
         ui/ui_hex.c
         ui/ui_hex.h
+        ui/ui_file_picker.c
+        ui/ui_file_picker.h
         ui/ui_progress_indicator.h
         ui/ui_progress_indicator.c
+        ui/ui_app.h
+        ui/ui_app.c
+        ui/ui_popup.h
+        ui/ui_popup.c
+        ui/ui_config_bar.h
+        ui/ui_config_bar.c
+        ui/ui_mem_gui.h
+        ui/ui_mem_gui.c
 
 
         # Debug
@@ -404,7 +537,10 @@ set(buspirate_common
 
         # syntax and commands
         syntax.h
-        syntax.c
+        syntax_internal.h
+        syntax_compile.c
+        syntax_run.c
+        syntax_post.c
         syntax_struct.h
         command_struct.h
         bytecode.h
@@ -440,9 +576,33 @@ set(buspirate_common
         binmode/bpio.c
         binmode/bpio.h
         binmode/bpio_transactions.h
-        binmode/bpio_transactions.c
+        binmode/bpio_1wire.c
+        binmode/bpio_1wire.h
+        binmode/bpio_i2c.c
+        binmode/bpio_i2c.h
+        binmode/bpio_spi.c
+        binmode/bpio_spi.h
+        binmode/bpio_2wire.c
+        binmode/bpio_2wire.h
+        binmode/bpio_3wire.c
+        binmode/bpio_3wire.h
+        binmode/bpio_uart.c
+        binmode/bpio_uart.h
+        binmode/bpio_hiz.c
+        binmode/bpio_hiz.h
+        binmode/bpio_dio.c
+        binmode/bpio_dio.h
+        binmode/bpio_led.c
+        binmode/bpio_led.h
+        binmode/bpio_infrared.c
+        binmode/bpio_infrared.h
         binmode/legacy4third.c
         binmode/legacy4third.h
+        binmode/bp3unbrick.c
+        binmode/bp3unbrick.h
+        binmode/bp3unbrick_bootloader.h
+        pirate/pic24_icsp.c
+        pirate/pic24_icsp.h
         lib/arduino-ch32v003-swio/arduino_ch32v003.c
         lib/arduino-ch32v003-swio/arduino_ch32v003.h
         lib/arduino-ch32v003-swio/swio.h
@@ -464,12 +624,20 @@ set(buspirate_common
         #toolbars
         toolbars/logic_bar.c
         toolbars/logic_bar.h
+        toolbars/sys_stats.c
+        toolbars/sys_stats.h
+        toolbars/pin_watcher.c
+        toolbars/pin_watcher.h
+        commands/global/cmd_toolbar.c
+        commands/global/cmd_toolbar.h
 
         # displays
         displays.c
         displays.h
         display/default.c
         display/default.h
+        display/disabled.c
+        display/disabled.h
         ui/ui_lcd.c
         ui/ui_lcd.h
         display/scope.h
@@ -481,30 +649,79 @@ set(buspirate_common
         font/hunter-23pt-24h24w.h
         display/background.h
         display/background_image_v4.h
-        display/robot16.h
         
-        # USB
-        queue.c
-        queue.h
+        # USB - SPSC queues for inter-core communication
+        spsc_queue.h
         usb_tx.c
         usb_tx.h
         usb_rx.c
         usb_rx.h
+
+        # Line editing library (linenoise with BP_EMBEDDED support)
+        lib/bp_linenoise/linenoise.h
+        lib/bp_linenoise/linenoise.c
+        lib/bp_linenoise/ln_cmdreader.h
+        lib/bp_linenoise/ln_cmdreader.c
+
+        # Expression evaluator library
+        lib/bp_expr/bp_expr.h
+        lib/bp_expr/bp_expr.c        
+
         msc_disk.c
         msc_disk.h
+        #stall_diag.c
+        #stall_diag.h
         usb_descriptors.c
 
 	# USBPD 
-        mode/usbpd.c            
-        mode/usbpd.h
+        #mode/usbpd.c            
+        #mode/usbpd.h
 
         # I2S
         mode/i2s.c
         mode/i2s.h
         commands/i2s/sine.h 
         commands/i2s/sine.c
+        commands/i2s/wav.h
+        commands/i2s/wav.c
+        commands/i2s/loop.c 
+        commands/i2s/loop.h
 )
-set(buspirate_nandflash
+
+
+# Define the root of spi_nand_flash component relative to this example
+set(SPI_NAND_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/nand2/)
+
+# Add spi_nand_flash library for PICO
+set(spi_nand_flash
+    ${SPI_NAND_ROOT}nand_ftl_diskio.c
+    ${SPI_NAND_ROOT}nand_ftl_diskio.h
+    ${SPI_NAND_ROOT}src/nand_pico.c
+    ${SPI_NAND_ROOT}src/dhara_glue_pico.c
+    ${SPI_NAND_ROOT}src/nand_impl.c
+    ${SPI_NAND_ROOT}src/spi_nand_oper.c
+    ${SPI_NAND_ROOT}src/nand_winbond_pico.c
+    ${SPI_NAND_ROOT}src/nand_gigadevice_pico.c
+    ${SPI_NAND_ROOT}src/nand_alliance_pico.c
+    ${SPI_NAND_ROOT}src/nand_micron_pico.c
+    ${SPI_NAND_ROOT}src/nand_zetta_pico.c
+    ${SPI_NAND_ROOT}src/nand_xtx_pico.c
+    ${SPI_NAND_ROOT}src/nand_dosilicon_pico.c
+    ${SPI_NAND_ROOT}src/dhara/map.c
+    ${SPI_NAND_ROOT}src/dhara/journal.c
+    ${SPI_NAND_ROOT}src/dhara/error.c    
+    ${SPI_NAND_ROOT}src/dhara/map.h
+    ${SPI_NAND_ROOT}src/dhara/journal.h
+    ${SPI_NAND_ROOT}src/dhara/error.h  
+    ${SPI_NAND_ROOT}include/nand.h 
+    ${SPI_NAND_ROOT}include/spi_nand_flash.h
+    ${SPI_NAND_ROOT}include/nand_impl.h
+    ${SPI_NAND_ROOT}include/spi_nand_oper.h
+    ${SPI_NAND_ROOT}include/nand_private/nand_flash_chip.h        
+    ${SPI_NAND_ROOT}include/nand_private/nand_flash_devices.h  
+)
+
+set(buspirate_nandflash_old
         #nand flash management and dhara
         dhara/bytes.h
         dhara/error.c
@@ -550,8 +767,8 @@ if(${PICO_PLATFORM} MATCHES "rp2350")
                 ${buspirate_nandflash}
                 ${buspirate_rtt}
                 ${rp2350_common}
-                platform/bpi7-rev2.h
-                platform/bpi7-rev2.c
+                platform/bpi7-rev3.h
+                platform/bpi7-rev3.c
                 display/robot7x16.h
                 pirate/ioexpander.h
                 pirate/ioexpander.c 
@@ -572,7 +789,8 @@ if(DEFINED BP_PENDANTIC)
 endif()
         add_executable(bus_pirate6
                 ${buspirate_common}
-                ${buspirate_nandflash}
+                #${buspirate_nandflash}
+                ${spi_nand_flash}
                 ${buspirate_rtt}
                 ${rp2350_common}
                 platform/bpi6-rev2.h
@@ -588,7 +806,8 @@ endif()
 
         add_executable(bus_pirate5_xl
                 ${buspirate_common}
-                ${buspirate_nandflash}
+                #${buspirate_nandflash}
+                ${spi_nand_flash}
                 ${buspirate_rtt}
                 ${rp2350_common}
                 platform/bpi5xl-rev0.h
@@ -614,7 +833,8 @@ else()
 
         add_executable(bus_pirate5_rev10
                 ${buspirate_common}
-                ${buspirate_nandflash}
+                #${buspirate_nandflash}
+                ${spi_nand_flash}
                 ${buspirate_rtt}
                 platform/bpi5-rev10.h
                 platform/bpi5-rev10.c
@@ -682,6 +902,8 @@ set(stdlibs
 # Compile the various PIO programs to generate the header files
 foreach(revision ${revisions})
         ADD_DEPENDENCIES (${revision} timestamp)
+        pico_generate_pio_header(${revision} ${CMAKE_CURRENT_LIST_DIR}/mode/pico_ps2_sniffer.pio)
+        pico_generate_pio_header(${revision} ${CMAKE_CURRENT_LIST_DIR}/mode/pico_usb_sniffer_lite.pio)
         pico_generate_pio_header(${revision} ${CMAKE_CURRENT_LIST_DIR}/pirate/hw2wire.pio)
         pico_generate_pio_header(${revision} ${CMAKE_CURRENT_LIST_DIR}/pirate/hw3wire.pio)
         pico_generate_pio_header(${revision} ${CMAKE_CURRENT_LIST_DIR}/pirate/hwi2c.pio)
@@ -723,6 +945,7 @@ foreach(revision ${revisions})
         target_compile_definitions(${revision} PUBLIC PICO_USE_STACK_GUARDS=1)
         target_compile_definitions(${revision} PUBLIC PICO_STACK_SIZE=4096)        
         target_compile_definitions(${revision} PRIVATE PICO_MALLOC_PANIC=0)
+        target_compile_definitions(${revision} PUBLIC BP_EMBEDDED=1)
 
         # Add to your foreach(revision ${revisions}) loop after target_link_libraries
         target_link_options(${revision} PRIVATE 

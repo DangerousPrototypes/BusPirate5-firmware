@@ -1,5 +1,7 @@
 ; MIT license
 ; Source: https://github.com/mryndzionek/rp2040_pico_sdk_playground
+; Modified by Bus Pirate project: capture both channels (one 32-bit word per
+; channel, left first), clock divider and enable handled by the caller.
 
 .program i2s_in
 
@@ -15,23 +17,21 @@ bitloop1:
     set x, 30         side 0b10 ; LR transition happens on 32nd bit clock falling edge
 
 bitloop0:
-    nop               side 0b11
+    in pins, 1        side 0b11
     jmp x-- bitloop0  side 0b10
-    nop               side 0b11
+    in pins, 1        side 0b11
 .wrap
 
 % c-sdk {
 #include "hardware/clocks.h"
 
-static inline void i2s_in_program_init(PIO pio, uint sm, uint offset, uint samplerate, uint data_pin, uint clock_pin_base) {
+static inline void i2s_in_program_init(PIO pio, uint sm, uint offset, uint data_pin, uint clock_pin_base) {
     pio_sm_config sm_config = i2s_in_program_get_default_config(offset);
     
     sm_config_set_in_pins(&sm_config, data_pin);
     sm_config_set_sideset_pins(&sm_config, clock_pin_base);
     sm_config_set_in_shift(&sm_config, false, true, 32);
     sm_config_set_fifo_join(&sm_config, PIO_FIFO_JOIN_RX);
-
-    sm_config_set_clkdiv(&sm_config, clock_get_hz(clk_sys) / (samplerate * 32 * 2 * 2.0f));
 
     pio_sm_init(pio, sm, offset, &sm_config);
 
@@ -46,7 +46,6 @@ static inline void i2s_in_program_init(PIO pio, uint sm, uint offset, uint sampl
     //gpio_pull_down(data_pin);
 
     pio_sm_exec(pio, sm, pio_encode_jmp(offset + i2s_in_offset_entry_point));
-    pio_sm_set_enabled(pio, sm, true);
 }
 
 %}

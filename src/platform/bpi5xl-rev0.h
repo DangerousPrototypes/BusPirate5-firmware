@@ -14,6 +14,16 @@
 
 #define BP_OTP_PRODUCT_VERSION_STRING "5XL REV0"
 
+/*
+ Define hardware capabilities and platform for Bus Pirate 5XL
+*/
+#define RPI_PLATFORM RP2350
+#define BP_HW_STORAGE_NAND 1
+#define BP_HW_IOEXP_SPI 1
+#define BP_HW_PSU_PWM 1
+#define BP_HW_CURRENT_FUSE_DETECT_AMUX 1
+#define BP_HW_BACKFLOW_PROTECTION 1
+
 //font and pin colors
 // HEX 24bit RGB format
 //used in terminal

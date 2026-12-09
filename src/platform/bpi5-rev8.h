@@ -12,6 +12,17 @@
 #define BP_HARDWARE_FLASH "128Mbit"
 #define BP_HARDWARE_PULLUP_VALUE "10K ohms"
 
+/*
+ Define hardware capabilities and platform for Bus Pirate 5 REV8
+*/
+#define RPI_PLATFORM RP2040
+#define BP_HW_STORAGE_TFCARD 1
+#define BP_HW_PSU_PWM_IO_BUG 1
+#define BP_HW_IOEXP_SPI 1
+#define BP_HW_PSU_PWM 1
+#define BP_HW_CURRENT_FUSE_DETECT_AMUX 1
+#define BP_HW_BACKFLOW_PROTECTION 1
+
 //font and pin colors
 // HEX 24bit RGB format
 //used in terminal

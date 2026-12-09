@@ -75,43 +75,48 @@
     #error "No /platform/ file included in pirate.h"
 #else
     #if BP_VER == 5
+        //#define RPI_PLATFORM RP2040
         #if BP_REV == 8
             #include "platform/bpi5-rev8.h"
-            #define BP_HW_STORAGE_TFCARD 1
-            #define BP_HW_PSU_PWM_IO_BUG 1
-        #elif BP_REV == 9
-            #include "platform/bpi5-rev9.h"
-            #define BP_HW_STORAGE_NAND 1
+            //#define BP_HW_STORAGE_TFCARD 1
+            //#define BP_HW_PSU_PWM_IO_BUG 1
         #elif BP_REV == 10
             #include "platform/bpi5-rev10.h"
-            #define BP_HW_STORAGE_NAND 1
+            //#define BP_HW_STORAGE_NAND 1
         #else
             #error "Unknown platform version in pirate.h"
         #endif
+        #if 0
         #define BP_HW_IOEXP_SPI 1
-        #define RPI_PLATFORM RP2040
         #define BP_HW_PSU_PWM 1
-        #define HW_ADC_MUX_CURRENT_DETECT
+        #define BP_HW_CURRENT_FUSE_DETECT_AMUX 1
         #define BP_HW_BACKFLOW_PROTECTION 1
+        #endif
     #elif BP_VER == XL5
         #include "platform/bpi5xl-rev0.h"
+        #if 0
         #define RPI_PLATFORM RP2350
         #define BP_HW_STORAGE_NAND 1
         #define BP_HW_IOEXP_SPI 1
         #define BP_HW_PSU_PWM 1
+        #define BP_HW_CURRENT_FUSE_DETECT_AMUX 1
         #define BP_HW_BACKFLOW_PROTECTION 1
+        #endif
     #elif BP_VER == 6
-        #include "platform/bpi6-rev2.h"  
+        #include "platform/bpi6-rev2.h" 
+        #if 0 
         #define RPI_PLATFORM RP2350
         #define BP_HW_STORAGE_NAND 1
-        //#define BP_HW_PULLX 1
         #define BP_HW_IOEXP_NONE 1
         #define BP_HW_FALA_BUFFER 1
         #define BP_HW_PSU_PWM 1
         #define BP_HW_RP2350_E9_BUG 1
+        #define BP_HW_CURRENT_FUSE_DETECT_AMUX 1
         #define BP_HW_BACKFLOW_PROTECTION 1
+        #endif
     #elif BP_VER == 7
-        #include "platform/bpi7-rev2.h"
+        #include "platform/bpi7-rev3.h"
+        #if 0
         #define RPI_PLATFORM RP2350
         #define BP_HW_STORAGE_NAND 1
         #define BP_HW_PULLX 1
@@ -120,8 +125,9 @@
         #define BP_HW_RP2350_E9_BUG 1
         #define BP_HW_PSRAM 1
         #define BP_HW_PSU_PWM 1
-        #define BP_HW_VOUT_PROTECTION 1
         #define BP_HW_CURRENT_FUSE_DETECT_GPIO 1
+        #define BP_HW_BACKFLOW_PROTECTION 1
+        #endif
     #else
         #error "Unknown platform version in pirate.h"
     #endif

@@ -764,7 +764,7 @@ if(${PICO_PLATFORM} MATCHES "rp2350")
 
         add_executable(bus_pirate7
                 ${buspirate_common}
-                ${buspirate_nandflash}
+                ${spi_nand_flash}
                 ${buspirate_rtt}
                 ${rp2350_common}
                 platform/bpi7-rev3.h

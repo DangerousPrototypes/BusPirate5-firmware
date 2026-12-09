@@ -301,6 +301,8 @@ set(buspirate_common
         commands/uart/nmea.h
         commands/uart/bridge.h
         commands/uart/bridge.c
+        commands/uart/tap.h
+        commands/uart/tap.c
         commands/uart/simcard.h
         commands/uart/simcard.c
         lib/minmea/minmea.h

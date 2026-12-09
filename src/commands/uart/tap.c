@@ -206,12 +206,16 @@ void uart_tap_handler(struct command_result* res) {
 
     bio_put(M_UART_RTS, 0); // ready to receive, as in bridge
     while (true) {
-        while (uart_is_readable(M_UART_PORT)) {
+        // Never block: move at most one byte per direction and pass, and only
+        // when the other side has room. A blocking write here starves the
+        // other direction and the exit check, e.g. when the sender is slightly
+        // faster than our TX or when CTS holds the mode UART back.
+        if (uart_is_readable(M_UART_PORT) && uart_is_writable(TAP_UART)) {
             uint8_t c = (uint8_t)uart_getc(M_UART_PORT);
             uart_putc_raw(TAP_UART, (char)c);
             tap_log_add(&log, c);
         }
-        while (uart_is_readable(TAP_UART)) {
+        if (uart_is_readable(TAP_UART) && uart_is_writable(M_UART_PORT)) {
             uint8_t c = (uint8_t)uart_getc(TAP_UART);
             uart_putc_raw(M_UART_PORT, (char)c);
             tap_log_add(&log, TAP_FROM_TAP | c);

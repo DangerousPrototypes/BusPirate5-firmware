@@ -63,7 +63,7 @@ const bp_command_def_t uart_tap_def = {
     .usage_count = count_of(usage),
 };
 
-static const char tap_pin_labels[][5] = { "TX2", "RX2" };
+static const char tap_pin_labels[][5] = { "TX2>", "RX2<" };
 
 // bytes waiting to be shown; forwarding never waits for this
 typedef struct {

@@ -6,6 +6,8 @@
  *          EEPROM access, and DDR SPD reading capabilities.
  */
 
+struct _bytecode;
+
 /**
  * @brief I2C mode configuration structure.
  */

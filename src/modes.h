@@ -10,6 +10,8 @@
  * @date 2024-2026
  */
 
+struct _bytecode;
+
 /**
  * @brief Protocol mode enumeration
  * 

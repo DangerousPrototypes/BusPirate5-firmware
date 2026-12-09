@@ -469,23 +469,28 @@ bool selftest_button(void) {
     // wait for button to be pressed
     while (true){
         if(button_get(0)){
-            break;
+            busy_wait_ms(DEBOUNCE_DELAY_MS);
+            if (button_get(0)) {
+                break;
+            }
         }   
         //or press key to exit
         char c;
-        if (rx_fifo_try_get(&c) && (c==' ') && (c==' ')) {
+        if (rx_fifo_try_get(&c) && (c==' ')) {
             // if a key is pressed, skip the test
             printf("SKIPPED\r\n");
             return true;
         }
     }
 
-    busy_wait_ms(DEBOUNCE_DELAY_MS);
     printf("\r\nPUSH BUTTON (SPACE TO SKIP): ");
     // then wait for button to be released
     while (true){
         if(!button_get(0)){
-            break;
+            busy_wait_ms(DEBOUNCE_DELAY_MS);
+            if (!button_get(0)) {
+                break;
+            }
         }   
         //or press key to exit
         char c;
@@ -570,6 +575,10 @@ void cmd_selftest(void) {
         printf("Selftest only available in HiZ mode\r\n");
         return;
     }
+
+    // The self-test polls the button directly; prevent a completed press from
+    // being replayed as a button script when IRQ handling resumes.
+    button_irq_disable(0);
 
     // REV10 + check status of NAND flash
     #ifdef BP_HW_STORAGE_NAND
@@ -685,6 +694,7 @@ void cmd_selftest(void) {
     if (selftest_button()) {
         fails++;
     }
+    button_irq_disable(0);
 
     if (fails) {
         printf("\r\nERRORS: %d\r\nFAIL! :(\r\n", fails);

@@ -42,6 +42,7 @@ enum button_codes button_check_press(uint8_t button_id) {
     if (button_pressed) {
         enum button_codes press_code = button_code;
         button_code = BP_BUTT_NO_PRESS;
+        press_start_time = nil_time;
         button_pressed = false;
         return press_code;
     }
@@ -49,11 +50,25 @@ enum button_codes button_check_press(uint8_t button_id) {
 }
 // example irq callback handler, copy for your own uses
 void button_irq_callback(uint gpio, uint32_t events) {
-    if (events & GPIO_IRQ_EDGE_RISE) {
+    if (gpio != EXT1) {
+        return;
+    }
+
+    #if RPI_PLATFORM == RP2040
+        const uint32_t press_edge = GPIO_IRQ_EDGE_RISE;
+        const uint32_t release_edge = GPIO_IRQ_EDGE_FALL;
+    #elif RPI_PLATFORM == RP2350
+        const uint32_t press_edge = GPIO_IRQ_EDGE_FALL;
+        const uint32_t release_edge = GPIO_IRQ_EDGE_RISE;
+    #else
+        #error "Platform not specified in button.c"
+    #endif
+
+    if (events & press_edge) {
         press_start_time = get_absolute_time();
     }
 
-    if (events & GPIO_IRQ_EDGE_FALL) {
+    if ((events & release_edge) && !is_nil_time(press_start_time)) {
         absolute_time_t press_end_time = get_absolute_time();
         int64_t duration_ms = absolute_time_diff_us(press_start_time, press_end_time) / 1000;
 
@@ -64,19 +79,21 @@ void button_irq_callback(uint gpio, uint32_t events) {
         }
 
         button_pressed = true;
+        press_start_time = nil_time;
     }
-
-    gpio_acknowledge_irq(gpio, events);
-    gpio_set_irq_enabled(gpio, GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL, true);
 }
 // enable the irq for button button_id
 void button_irq_enable(uint8_t button_id, gpio_irq_callback_t callback) {
+    press_start_time = nil_time;
+    button_code = BP_BUTT_NO_PRESS;
     button_pressed = false;
     gpio_set_irq_enabled_with_callback(EXT1, GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL, true, callback);
 }
 // disable the irq for button button_id
 void button_irq_disable(uint8_t button_id) {
     gpio_set_irq_enabled(EXT1, GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL, false);
+    press_start_time = nil_time;
+    button_code = BP_BUTT_NO_PRESS;
     button_pressed = false;
 }
 // initialize all buttons

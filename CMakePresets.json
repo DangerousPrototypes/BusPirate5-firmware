@@ -1,0 +1,59 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "rp2040",
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build_rp2040",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "BP_PICO_PLATFORM": "rp2040"
+      }
+    },
+    {
+      "name": "rp2350",
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build_rp2350",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "BP_PICO_PLATFORM": "rp2350"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "rp2040",
+      "configurePreset": "rp2040",
+      "jobs": 20
+    },
+    {
+      "name": "rp2350",
+      "configurePreset": "rp2350",
+      "jobs": 20
+    },
+    {
+      "name": "bp6",
+      "configurePreset": "rp2350",
+      "jobs": 20,
+      "targets": [
+        "bus_pirate6"
+      ]
+    },
+    {
+      "name": "bp5xl",
+      "configurePreset": "rp2350",
+      "jobs": 20,
+      "targets": [
+        "bus_pirate5_xl"
+      ]
+    },
+    {
+      "name": "bp7",
+      "configurePreset": "rp2350",
+      "jobs": 20,
+      "targets": [
+        "bus_pirate7"
+      ]
+    }
+  ]
+}

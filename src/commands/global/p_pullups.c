@@ -1,21 +1,25 @@
 /**
  * @file p_pullups.c
- * @brief Programmable pullup/pulldown resistor command implementation.
- * @details Implements the p/P commands for controlling pullup/pulldown resistors:
+ * @brief Pull-up and pull-down resistor command implementation.
+ * @details BP5 and BP6 provide a fixed 10K pull-up network. BP7 provides
+ *          programmable pull-up and pull-down networks controlled over I2C.
+ *
+ *          The p/P commands support:
  *          - p: Disable all pullups/pulldowns
  *          - P: Enable pullups with configuration
- *          
- *          Command syntax (BP5 Rev10+ with I2C resistor network):
+ *
+ *          Command syntax (BP7 with I2C resistor network):
  *          - P [value] [-d] [-p <pins>]
- *          - Values: OFF, 1.3K, 1.5K, 1.8K, 2.2K, 3.2K, 4.7K, 10K, 100K, 1M (down only)
+ *          - Values: OFF, 1.3K, 1.5K, 1.8K, 2.2K, 3.2K, 4.7K, 10K, 100K
  *          - -d: Pull down instead of pull up
  *          - -p: Specify pins (e.g., -p 0123 for pins 0-3)
- *          
+ *
  *          Hardware implementation:
- *          - Uses two MCP23017 I2C I/O expanders
- *          - Four resistors per pin (2.2K, 4.7K, 10K, 100K, 1M (down only))
+ *          - BP7 uses two I2C resistor-network expanders.
+ *          - Four selectable resistors per pin: 2.2K, 4.7K, 10K, and 100K.
  *          - Values achieved by parallel combination
  *          - Direction controlled separately (pullup vs pulldown)
+ *          - Unconfigured BP7 pins receive an independent 1M pull-down.
  */
 
 #include <stdio.h>
@@ -33,8 +37,13 @@
     #include "hardware/i2c.h"
 #endif
 
-
 #if BP_HW_PULLX
+    /// @brief Read consecutive BP7 pull resistor registers over I2C.
+    /// @param addr 7-bit I2C device address
+    /// @param reg first register address to read
+    /// @param[out] data destination buffer
+    /// @param len number of bytes to read
+    /// @return true when the register read succeeds; false otherwise
 const char* const p_usage[] = {
     "P [resistor value] [-d] [-p <pins>]",
     "Quick enable 10K pull-up resistors on all pins: P",
@@ -108,6 +117,9 @@ const bp_command_def_t pullups_disable_def = {
         return result;
     }
 
+    /// @brief Print a two-byte register value in binary form.
+    /// @param value two-byte register value
+    /// @return None
     static void pullx_print_bin(uint8_t *value){
         for(uint8_t j=0; j<2; j++){
             for(uint8_t i=0; i<8; i++){
@@ -117,6 +129,10 @@ const bp_command_def_t pullups_disable_def = {
         }
     }
 
+    /// @brief Read and print a two-byte BP7 pull resistor register.
+    /// @param addr 7-bit I2C device address
+    /// @param reg first register address to read
+    /// @return None
     void pullx_print_reg(uint8_t addr, uint8_t reg){
         uint8_t data[2];
         printf("Read: %02x | ", reg);
@@ -129,6 +145,8 @@ const bp_command_def_t pullups_disable_def = {
         printf("\r\n");
     }
 
+    /// @brief Display the current BP7 pull resistor configuration.
+    /// @return None
     void pullx_show_settings(void){
         //display the current configuration
         printf("\r\n%sPull resistor configuration:\r\n", ui_term_color_info());
@@ -151,6 +169,8 @@ const bp_command_def_t pullups_disable_def = {
 
     }
 
+    /// @brief Display the supported BP7 resistor values.
+    /// @return None
     void pullx_show_values(void){
         printf("\r\nValid resistor values are:\r\n");
         for(uint8_t i=0; i<count_of(pullx_options); i++) {
@@ -159,7 +179,11 @@ const bp_command_def_t pullups_disable_def = {
         printf("\r\n");
     }
 
-    // get command line arguments, false = fail, true = success
+    /// @brief Parse BP7 pull resistor command-line arguments.
+    /// @param[out] pullx selected pull resistor enum value
+    /// @param[out] pin_args bit mask of selected I/O pins
+    /// @param[out] direction true for pull-up, false for pull-down
+    /// @return true when all arguments are valid; false otherwise
     bool pullx_parse_args(uint8_t *pullx, uint8_t *pin_args, bool *direction){
 
         //search for trailing arguments
@@ -208,12 +232,18 @@ const bp_command_def_t pullups_disable_def = {
     }
 #endif
 
+/// @brief Enable the board-specific pull resistor hardware.
+/// @note BP5 and BP6 enable 10K pull-ups; BP7 selects 10K pull-ups.
+/// @return None
 void pullups_enable(void) {
     system_config.pullup_enabled = 1;
     system_config.info_bar_changed = true;
     pullup_enable();
 }
 
+/// @brief Handle the P command to enable or configure pull resistors.
+/// @param res command result used to report errors
+/// @return None
 void pullups_enable_handler(struct command_result* res) {
     if (bp_cmd_help_check(&pullups_enable_def, res->help_flag)) {
         #if BP_HW_PULLX
@@ -295,6 +325,8 @@ void pullups_enable_handler(struct command_result* res) {
 
 }
 
+/// @brief Disable pull resistors or restore the BP7 default 1M pull-downs.
+/// @return None
 void pullups_disable(void) {   
     system_config.pullup_enabled = 0;
     system_config.info_bar_changed = true;
@@ -302,6 +334,9 @@ void pullups_disable(void) {
     pullup_disable();
 }
 
+/// @brief Handle the p command to disable pull resistors.
+/// @param res command result used to report command-processing state
+/// @return None
 void pullups_disable_handler(struct command_result* res) {
     if (bp_cmd_help_check(&pullups_disable_def, res->help_flag)) {
         return;
@@ -328,6 +363,8 @@ void pullups_disable_handler(struct command_result* res) {
 
 }
 
+/// @brief Initialize the board-specific pull resistor hardware.
+/// @return None
 void pullups_init(void) {
     pullup_init();
 }

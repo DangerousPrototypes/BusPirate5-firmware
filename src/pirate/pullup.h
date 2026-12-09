@@ -8,7 +8,7 @@
 
 /**
  * @brief Available pullup/pulldown resistor values.
- * @details Values achieved by parallel combinations of 2.2K, 4.7K, 10K, and 1M resistors.
+ * @details Values achieved by parallel combinations of 2.2K, 4.7K, 10K, and 100K resistors.
  */
 enum {
     PULLX_OFF=0,  ///< No pullup/pulldown
@@ -19,7 +19,7 @@ enum {
     PULLX_3K2,    ///< 3.2K ohms (4.7K || 10K)
     PULLX_4K7,    ///< 4.7K ohms
     PULLX_10K,    ///< 10K ohms
-    PULLX_1M,     ///< 1M ohms
+    PULLX_100K,     ///< 100K ohms
 };
 
 /**
@@ -75,8 +75,9 @@ void pullx_set_all_test(uint16_t resistor_mask, uint16_t direction_mask);
  * @brief Set all pins to the same pullup/pulldown value.
  * @param pull     Resistor value from pullup enum
  * @param pull_up  true for pullup, false for pulldown
+ * @return true on success, false on I2C error
  */
-void pullx_set_all_update(uint8_t pull, bool pull_up);
+bool pullx_set_all_update(uint8_t pull, bool pull_up);
 
 /**
  * @brief Set pullup/pulldown for a single pin.

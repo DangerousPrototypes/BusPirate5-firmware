@@ -2,6 +2,7 @@
  * @file bp_expr.c
  * @brief Lightweight integer expression evaluator implementation.
  * @details Uses recursive descent parsing with operator precedence.
+ * @note Modified by Copilot: enforce a bounded recursive nesting depth.
  */
 
 #include "bp_expr.h"
@@ -13,12 +14,13 @@
  * =============================================================================
  */
 
-#define EXPR_STACK_SIZE 16
+#define EXPR_MAX_NESTING 16
 
 typedef struct {
-    const char *p;        // Current position
-    const char *end;      // End of input
-    bp_expr_err_t err;    // Error code
+    const char *p;         // Current position
+    const char *end;       // End of input
+    bp_expr_err_t err;     // Error code
+    uint8_t nesting_depth; // Parentheses and unary recursion depth
 } expr_ctx_t;
 
 /*
@@ -55,6 +57,19 @@ static bool match2(expr_ctx_t *ctx, char c1, char c2) {
     return false;
 }
 
+static bool enter_nested(expr_ctx_t *ctx) {
+    if (ctx->nesting_depth >= EXPR_MAX_NESTING) {
+        ctx->err = BP_EXPR_ERR_OVERFLOW;
+        return false;
+    }
+    ctx->nesting_depth++;
+    return true;
+}
+
+static void leave_nested(expr_ctx_t *ctx) {
+    ctx->nesting_depth--;
+}
+
 /*
  * =============================================================================
  * Recursive descent parser
@@ -87,21 +102,30 @@ static bool parse_primary(expr_ctx_t *ctx, uint32_t *result) {
     
     // Unary minus
     if (match(ctx, '-')) {
-        if (!parse_primary(ctx, result)) return false;
+        if (!enter_nested(ctx)) return false;
+        bool valid = parse_primary(ctx, result);
+        leave_nested(ctx);
+        if (!valid) return false;
         *result = (uint32_t)(-(int32_t)*result);
         return true;
     }
     
     // Unary bitwise NOT
     if (match(ctx, '~')) {
-        if (!parse_primary(ctx, result)) return false;
+        if (!enter_nested(ctx)) return false;
+        bool valid = parse_primary(ctx, result);
+        leave_nested(ctx);
+        if (!valid) return false;
         *result = ~(*result);
         return true;
     }
     
     // Parenthesized expression
     if (match(ctx, '(')) {
-        if (!parse_expr_or(ctx, result)) return false;
+        if (!enter_nested(ctx)) return false;
+        bool valid = parse_expr_or(ctx, result);
+        leave_nested(ctx);
+        if (!valid) return false;
         if (!match(ctx, ')')) {
             ctx->err = BP_EXPR_ERR_PAREN;
             return false;
@@ -273,7 +297,8 @@ bool bp_expr_eval_n(const char *expr, size_t len, uint32_t *result, bp_expr_err_
     expr_ctx_t ctx = {
         .p = expr,
         .end = expr + len,
-        .err = BP_EXPR_OK
+        .err = BP_EXPR_OK,
+        .nesting_depth = 0
     };
     
     *result = 0;

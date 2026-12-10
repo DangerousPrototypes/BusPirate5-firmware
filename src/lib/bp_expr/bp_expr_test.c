@@ -171,6 +171,26 @@ TEST(parentheses) {
     return 1;
 }
 
+TEST(nesting_limit) {
+    char expr[2 * 16 + 2];
+    memset(expr, '(', 16);
+    expr[16] = '1';
+    memset(expr + 17, ')', 16);
+    expr[33] = '\0';
+    EXPECT_EQ(expr, 1);
+
+    char too_deep[2 * 17 + 2];
+    memset(too_deep, '(', 17);
+    too_deep[17] = '1';
+    memset(too_deep + 18, ')', 17);
+    too_deep[35] = '\0';
+    EXPECT_ERR(too_deep, BP_EXPR_ERR_OVERFLOW);
+
+    EXPECT_EQ("~~~~~~~~~~~~~~~~1", 1);
+    EXPECT_ERR("~~~~~~~~~~~~~~~~~1", BP_EXPR_ERR_OVERFLOW);
+    return 1;
+}
+
 TEST(precedence) {
     // * before +
     EXPECT_EQ("1 + 2 * 3", 7);
@@ -275,6 +295,7 @@ int main(void) {
     
     printf("\nGrouping:\n");
     RUN(parentheses);
+    RUN(nesting_limit);
     RUN(precedence);
     RUN(complex_expressions);
     RUN(whitespace);

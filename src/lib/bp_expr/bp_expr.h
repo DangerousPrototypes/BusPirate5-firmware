@@ -45,7 +45,7 @@ typedef enum {
  * @param err    Output: error code (can be NULL)
  * @return true on success, false on error
  * 
- * @note Expression is limited to ~16 nested operations.
+ * @note Parentheses and unary operators are limited to 16 combined nested levels.
  */
 bool bp_expr_eval(const char *expr, uint32_t *result, bp_expr_err_t *err);
 
@@ -57,6 +57,8 @@ bool bp_expr_eval(const char *expr, uint32_t *result, bp_expr_err_t *err);
  * @param result Output: evaluated result
  * @param err    Output: error code (can be NULL)
  * @return true on success, false on error
+ *
+ * @note Parentheses and unary operators are limited to 16 combined nested levels.
  */
 bool bp_expr_eval_n(const char *expr, size_t len, uint32_t *result, bp_expr_err_t *err);
 

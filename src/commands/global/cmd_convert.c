@@ -15,7 +15,8 @@ const char* const base_usage[] = {
     "= <expression>",
     "Convert: = 0x12",
     "Math: = 0xFF & (1<<4)",
-    "Ops: + - * / % & | ^ ~ << >>",
+    "Ops: + - * / % & | ^ ~ << >> ( )",
+    "Nesting: up to 16 levels",
 };
 
 const bp_command_def_t convert_base_def = {

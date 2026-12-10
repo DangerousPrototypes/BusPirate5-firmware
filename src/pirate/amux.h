@@ -29,6 +29,12 @@ bool amux_select_input(uint16_t channel);
 bool amux_select_bio(uint8_t bio);
 
 /**
+ * @brief Select an AMUX BIO channel while the scope owns the ADC
+ * @param bio BIO pin number (0-7)
+ */
+void amux_select_bio_for_scope(uint8_t bio);
+
+/**
  * @brief Read voltage from AMUX channel
  * @param channel Channel number
  * @return 12-bit ADC value (0-4095)

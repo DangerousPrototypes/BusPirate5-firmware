@@ -110,10 +110,7 @@ void amux_init(void) {
  * @note Does not affect current sense input (separate ADC channel)
  * @note Channel definitions are platform-specific (see platform headers)
  */
-bool amux_select_input(uint16_t channel) {
-    if (scope_running) {
-        return false; // scope is using the analog subsystem
-    }
+static void amux_set_input(uint16_t channel) {
     // clear the amux control bits, set the amux channel bits
     #if BP_HW_IOEXP_SPI
         ioexp_clear_set((0b1111 << 1), (channel << 1) & 0b11110);
@@ -128,6 +125,13 @@ bool amux_select_input(uint16_t channel) {
     #else
         #error "Platform not specified in amux.c"
     #endif
+}
+
+bool amux_select_input(uint16_t channel) {
+    if (scope_running) {
+        return false; // scope is using the analog subsystem
+    }
+    amux_set_input(channel);
     return true;
 }
 
@@ -143,8 +147,12 @@ bool amux_select_bio(uint8_t bio) {
     if (scope_running) {
         return false; // scope is using the analog subsystem
     }
-    amux_select_input(bufio2amux(bio));
+    amux_set_input(bufio2amux(bio));
     return true;
+}
+
+void amux_select_bio_for_scope(uint8_t bio) {
+    amux_set_input(bufio2amux(bio));
 }
 
 /**

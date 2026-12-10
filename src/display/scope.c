@@ -352,6 +352,7 @@ static void scope_stop(void) {
     if (scope_running) {
         return;
     }
+    scope_stop_waiting = 0;
     irq_set_enabled(DMA_IRQ_0, false);
     dma_channel_set_irq0_enabled(dma_chan, false);
     adc_run(false);
@@ -401,6 +402,7 @@ static void scope_start(int pin) {
     if (scope_running) {
         return;
     }
+    scope_running = 1;
     triggered = 0;
     sample_first = 0;
     sample_last = 0;
@@ -413,7 +415,7 @@ static void scope_start(int pin) {
     // adc_gpio_init(CURRENT_SENSE);
     // adc_gpio_init(AMUX_OUT);
     adc_select_input(AMUX_OUT_ADC);
-    amux_select_bio(pin);
+    amux_select_bio_for_scope(pin);
     timebase = display_timebase;
 
     adc_fifo_setup(true,  // Write each completed conversion to the sample FIFO
@@ -493,7 +495,6 @@ static void scope_start(int pin) {
     );
 
     // memset((void *)&capture_buffer[0], 0, sizeof(capture_buffer));
-    scope_running = 1;
     busy_wait_ms(1);
     adc_run(true);
     system_config.info_bar_changed = 1;

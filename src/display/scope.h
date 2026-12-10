@@ -1,5 +1,10 @@
 #ifndef _SCOPE_H_
 #define _SCOPE_H_
+
+#include <stdint.h>
+
+struct command_result;
+
 uint32_t scope_setup(void);
 uint32_t scope_setup_exc(void);
 void scope_cleanup(void);

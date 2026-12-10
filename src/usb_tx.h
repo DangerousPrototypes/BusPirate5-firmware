@@ -35,6 +35,12 @@ void tx_fifo_try_put(char* c);
 void tx_fifo_write(const char* buf, uint32_t len);
 
 /**
+ * @brief Free space in the transmit FIFO.
+ * @return Number of bytes that can be added without blocking.
+ */
+uint32_t tx_fifo_free(void);
+
+/**
  * @brief Wait until transmit FIFO is fully drained.
  * @pre Must be called from Core0.
  */

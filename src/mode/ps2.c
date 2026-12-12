@@ -1825,11 +1825,26 @@ void ps2_settings(void) {
 }
 
 void ps2_help(void) {
-    printf("ps2 mode\r\n");
-    printf("Bus syntax, the Bus Pirate as the only host of a PS/2 keyboard:\r\n"
-           "  0xED 0x07  send a command, the keyboard's answer in ()\r\n"
-           "  r          read a byte from the keyboard\r\n"
-           "  [ ]        hold the keyboard (CLK low) / let it go\r\n");
+    printf("Bidirectional PS/2 keyboard/mouse bus. Bus Pirate is the host;\r\n");
+    printf("DATA and CLK are open drain and require pull-ups.\r\n");
+    printf("\r\n");
+    printf("FRAME\tSTART| D0 | D1 | D2 | D3 | D4 | D5 | D6 | D7 |PAR|STOP|\r\n");
+    printf("DATA\t_____|{#} |{#} |{#} |{#} |{#} |{#} |{#} |{#} |{#} |\"\"|\"\"\"\"\r\n");
+    printf("CLK\t\"\"\"\"|__\"\"|__\"\"|__\"\"|__\"\"|__\"\"|__\"\"|__\"\"|__\"\"|__\"\"|__\"\"|__\"\"|\"\"\"\"\r\n");
+    printf("\t    START  D0   D1   D2   D3   D4   D5   D6   D7   PAR STOP\r\n");
+    printf("\tClock is high at idle; each \"|__\"\" is one low-high clock pulse.\r\n");
+    printf("\tData is sampled on the falling edge and sent least-significant bit first.\r\n");
+    printf("\r\n");
+    printf("Syntax:\r\n");
+    printf("  0xED 0x07  send command bytes; the keyboard answer appears in ()\r\n");
+    printf("  r          read one byte from the keyboard\r\n");
+    printf("  [ / ]      hold the clock low / release the keyboard\r\n");
+    printf("\r\n");
+    printf("Connection:\r\n");
+    printf("{BP}\tDAT ---------------- DATA\t{PS/2 DEVICE}\r\n");
+    printf("\tCLK ---------------- CLOCK\r\n");
+    printf("\tVOUT -------------- VCC (5V as required)\r\n");
+    printf("\tGND ---------------- GND\r\n\r\n");
     ui_help_mode_commands(ps2_commands, ps2_commands_count);
 }
 

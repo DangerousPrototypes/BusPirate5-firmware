@@ -432,6 +432,41 @@ void infrared_periodic(void){
 }
 
 void infrared_help(void) {
+    printf("Infrared transmit and receive using aIR/RAW pulse data, NEC, or RC5.\r\n");
+    printf("The selected protocol changes the timing below, not the physical connections.\r\n");
+    printf("\r\n");
+
+    if (mode_config.protocol == 0) {
+        printf("aIR/RAW: arbitrary carrier-frequency MARK/SPACE pairs\r\n");
+        printf("PACKET\t$38:900,4500,560,1690,560,560,560,65535,;\r\n");
+        printf("IRTX\t|carrier 38KHz| MARK 900us |SPACE 4500us|...\r\n");
+        printf("\tUse irtx/irrx for complete aIR packets; 65535 us ends a capture.\r\n");
+    } else if (mode_config.protocol == 1) {
+        printf("NEC: 38kHz carrier, pulse-distance modulation, 32 bits LSB first\r\n");
+        printf("FRAME\t 9ms LEAD | 4.5ms | ADDRESS | !ADDRESS | COMMAND | !COMMAND | 562us\r\n");
+        printf("IRTX\t\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"________________\"\"____ [32 data bits] \"\"__\r\n");
+        printf("BIT 0\t| 562us MARK | 562us SPACE |\t(total 1.125ms)\r\n");
+        printf("BIT 1\t| 562us MARK | 1687.5us SPACE |\t(total 2.25ms)\r\n");
+        printf("\tPrompt value uses 16 bits: address in bits 15..8, command in bits 7..0.\r\n");
+    } else {
+        printf("RC5: 36kHz carrier, 14-bit biphase/Manchester frame\r\n");
+        printf("FRAME\t S1 | S2 | TOGGLE | ADDRESS (5) | COMMAND (6)\r\n");
+        printf("\t1  | 1  |  0/1   |    5 bits    |   6 bits    (MSB first)\r\n");
+        printf("BIT 0\tcarrier 889us | no carrier 889us\r\n");
+        printf("BIT 1\tno carrier 889us | carrier 889us\r\n");
+        printf("IRTX\t____\"\"\"\"|\"\"\"\"____| carrier changes at the middle of each 1.778ms bit\r\n");
+        printf("\tPrompt value uses bits 13..0 after Bus Pirate supplies S1 and S2.\r\n");
+    }
+
+    printf("\r\n");
+    printf("Connection:\r\n");
+    printf("{BP}\tIRTX -------------- IR LED / transmitter\r\n");
+    printf("\tLERN -------------- 20-60kHz learner\r\n");
+    printf("\tBARR -------------- barrier receiver\t{IR CIRCUIT}\r\n");
+    printf("\t38k  -------------- 36-40kHz demodulator\r\n");
+    printf("\t56k  -------------- 56kHz demodulator\r\n");
+    printf("\tVOUT -------------- receiver supply (if needed)\r\n");
+    printf("\tGND  -------------- GND\r\n\r\n");
     ui_help_mode_commands(infrared_commands, infrared_commands_count);
 }
 

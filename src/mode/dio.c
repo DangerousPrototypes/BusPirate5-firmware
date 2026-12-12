@@ -196,6 +196,15 @@ void dio_settings(void) {
 }
 
 void dio_help(void) {
+    printf("Direct parallel control of the eight buffered IO pins. A value\r\n");
+    printf("written at the prompt is driven on BIO0-BIO7; 'r' samples all pins.\r\n");
+    printf("\r\n");
+    printf("Connection:\r\n");
+    printf("{BP}\tBIO0 -------------------- D0\r\n");
+    printf("\tBIO1 -------------------- D1\r\n");
+    printf("\t...  -------------------- ...\t{TARGET}\r\n");
+    printf("\tBIO7 -------------------- D7\r\n");
+    printf("\tGND  -------------------- GND\r\n\r\n");
     ui_help_mode_commands(dio_commands, dio_commands_count);
 }
 

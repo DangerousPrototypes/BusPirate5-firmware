@@ -70,7 +70,23 @@ void jtag_settings(void) {
 
 
 void jtag_help(void) {
-    printf("JTAG mode for utilities such as blueTag\r\n");
+    printf("IEEE 1149.1 JTAG boundary-scan utility mode. Devices are chained\r\n");
+    printf("TDO-to-TDI; TCK and TMS are shared by every device in the chain.\r\n");
+    printf("\r\n");
+    printf("TCK\t__|\"|__|\"|__|\"|__|\"|__|\"|__|\"|__\r\n");
+    printf("TMS\t--- TAP state controls -----------------\r\n");
+    printf("TDI\t---LSB...---- instruction/data bits ---->\r\n");
+    printf("TDO\t<--LSB...---- instruction/data bits -----\r\n");
+    printf("TRST\t(optional active-low test logic reset)\r\n");
+    printf("\r\n");
+    printf("Connection:\r\n");
+    printf("{BP}\tTRST --------------- TRST (optional)\r\n");
+    printf("\tSRST --------------- system reset\t{TARGET}\r\n");
+    printf("\tTCK  --------------- TCK\r\n");
+    printf("\tTDI  --------------- TDI\r\n");
+    printf("\tTDO  --------------- TDO\r\n");
+    printf("\tTMS  --------------- TMS\r\n");
+    printf("\tGND  --------------- GND\r\n\r\n");
     ui_help_mode_commands(jtag_commands, jtag_commands_count);
 }
 

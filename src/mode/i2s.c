@@ -370,5 +370,23 @@ void i2s_bitr(struct _bytecode* result, struct _bytecode* next) {
 }
 
 void i2s_help(void) {
+    printf("I2S audio interface with simultaneous 16-bit output and input.\r\n");
+    printf("Bus Pirate is the clock master for both connected devices.\r\n");
+    printf("\r\n");
+    printf("WSO/WSI\t________LEFT CHANNEL________\"\"\"\"\"\"\"\"RIGHT CHANNEL\"\"\"\"\"\"\"\r\n");
+    printf("BCLK\t__|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|__\r\n");
+    printf("DATA\t---D15 D14 D13 ... D1 D0----------------D15 D14 ...---\r\n");
+    printf("\r\n");
+    printf("Audio output, Bus Pirate -> amplifier/DAC:\r\n");
+    printf("{BUS PIRATE}\tDATO ------> DIN\t\t{AMPLIFIER/DAC}\r\n");
+    printf("\t\tCLKO ------> BCLK\r\n");
+    printf("\t\tWSO  ------> WS/LRCLK\r\n");
+    printf("\t\tGND  ---------------- GND\r\n");
+    printf("\r\n");
+    printf("Audio input, microphone/ADC -> Bus Pirate:\r\n");
+    printf("{MICROPHONE/ADC} DOUT ------> DATI\t{BUS PIRATE}\r\n");
+    printf("\t\tBCLK <------ CLKI\r\n");
+    printf("\t\tWS/LRCLK <-- WSI\r\n");
+    printf("\t\tGND  ---------------- GND\r\n\r\n");
     ui_help_mode_commands(i2s_commands, i2s_commands_count);
 }

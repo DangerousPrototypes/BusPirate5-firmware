@@ -2161,7 +2161,20 @@ void usb_settings(void) {
 }
 
 void usb_help(void) {
-    printf("usb mode\r\n");
+    printf("Passive USB low-speed/full-speed sniffer. Connect Bus Pirate in\r\n");
+    printf("parallel with D+ and D-; the existing USB host supplies bus power and timing.\r\n");
+    printf("\r\n");
+    printf("PACKET\tSYNC | PID | ADDRESS/ENDPOINT | DATA | CRC | EOP\r\n");
+    printf("D+\t___/ differential NRZI data /___\r\n");
+    printf("D-\t___\\ differential NRZI data \\___\r\n");
+    printf("\tNRZI encoding and packet fields are decoded by the sniff command.\r\n");
+    printf("\r\n");
+    printf("Connection (passive tap):\r\n");
+    printf("{BP}\tD+   ---------------- D+\r\n");
+    printf("\tD-   ---------------- D-\t{USB BUS}\r\n");
+    printf("\tTRIG ---------------- optional trigger source\r\n");
+    printf("\tGND  ---------------- GND (common reference)\r\n");
+    printf("\tDo not connect VOUT to the USB bus.\r\n\r\n");
     ui_help_mode_commands(usb_commands, usb_commands_count);
 }
 

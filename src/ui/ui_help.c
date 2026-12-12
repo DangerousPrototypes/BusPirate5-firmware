@@ -167,19 +167,34 @@ bool ui_help_show(bool help_flag,
 }
 
 void ui_help_mode_commands_exec(const struct _mode_command_struct* commands, uint32_t count, const char* mode) {
+    bool has_commands = false;
+    for (uint32_t i = 0; i < count; i++) {
+        if (commands[i].def && commands[i].func) {
+            has_commands = true;
+            break;
+        }
+    }
+    if (!has_commands) {
+        return;
+    }
+
     pager_check();
     printf(
         "\r\n%s%s%s mode commands:%s\r\n", ui_term_color_prompt(), mode, ui_term_color_info(), ui_term_color_reset());
     pager_row += 2;
     for (uint32_t i = 0; i < count; i++) {
+        if (!commands[i].def || !commands[i].func) {
+            continue;
+        }
+
         pager_check();
         const char *desc = "Description not set. Try -h for command help";
-        if (commands[i].def && commands[i].def->description) {
+        if (commands[i].def->description) {
             desc = GET_T(commands[i].def->description);
         }
         printf("%s%s%s\t%s%s\r\n",
                ui_term_color_prompt(),
-               commands[i].def ? commands[i].def->name : "?",
+               commands[i].def->name,
                ui_term_color_info(),
                desc,
                ui_term_color_reset());

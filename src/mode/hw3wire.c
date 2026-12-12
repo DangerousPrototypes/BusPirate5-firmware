@@ -248,9 +248,23 @@ void hw3wire_settings(void) {
 }
 
 void hw3wire_help(void) {
-    printf("%s3 wire SPI-like bus with individual pin control (/\\_-^.)\r\n", ui_term_color_info());
-    printf("Pins: data out, clock, data in, and CS\r\n");
-    printf("[ & ] Toggle CS low and HIGH\r\n");
+    printf("Software-controlled, SPI-like full-duplex bus. MOSI, SCLK, MISO,\r\n");
+    printf("and CS can also be controlled bit-by-bit with the bus syntax.\r\n");
+    printf("[ and ] select and deselect the device using the configured CS idle state.\r\n");
+    printf("\r\n");
+    printf("BPCMD\t [ |                 DATA                 | ]\r\n");
+    printf("CMD\tSTART| D7 | D6 | D5 | D4 | D3 | D2 | D1 | D0 |STOP\r\n");
+    printf("MOSI\t-----|{##}|{##}|{##}|{##}|{##}|{##}|{##}|{##}|-----\r\n");
+    printf("MISO\t-----|{##}|{##}|{##}|{##}|{##}|{##}|{##}|{##}|-----\r\n");
+    printf("SCLK\t_____|_\"__|_\"__|_\"__|_\"__|_\"__|_\"__|_\"__|_\"__|_____\r\n");
+    printf("CS\t\"\"\"\"\"|____________________________________________|\"\"\"\"\"\r\n");
+    printf("\r\n");
+    printf("Connection:\r\n");
+    printf("{BP}\tMOSI  ---------------- MOSI\r\n");
+    printf("\tSCLK  ---------------- SCLK\t{DUT}\r\n");
+    printf("\tMISO  ---------------- MISO\r\n");
+    printf("\tCS    ---------------- CS\r\n");
+    printf("\tGND   ---------------- GND\r\n\r\n");
     ui_help_mode_commands(hw3wire_commands, hw3wire_commands_count);
 /*printf("\r\nAvailable mode commands:\r\n");
 for(uint32_t i=0;i<hw3wire_commands_count;i++)

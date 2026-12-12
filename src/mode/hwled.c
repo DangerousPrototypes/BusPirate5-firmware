@@ -334,6 +334,37 @@ void hwled_settings(void) {
 }
 
 void hwled_help(void) {
+    printf("Addressable RGB LED output. Each write sends one 24-bit pixel;\r\n");
+    printf("[ sends the device start/reset and ] sends the device stop/reset.\r\n");
+    printf("\r\n");
+
+    if (hwled_mode_config.device == M_LED_APA102) {
+        printf("APA102 uses a separate 5MHz clock and data line. Bytes are shifted MSB first.\r\n");
+        printf("FRAME\t[ 32-bit START ][LED 1: 32 bits]...[LED n: 32 bits][ 32-bit STOP ]\r\n");
+        printf("SDO\t---0x00000000--[111|Brightness|Blue|Green|Red]--0xFFFFFFFF---\r\n");
+        printf("SCL\t__|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|\"|__\r\n");
+        printf("\r\n");
+        printf("Connection:\r\n");
+        printf("{BP}\tSDO ---------------- DATA\t{LED STRIP}\r\n");
+        printf("\tSCL ---------------- CLOCK\r\n");
+        printf("\tVOUT --------------- VCC\r\n");
+        printf("\tGND ---------------- GND\r\n\r\n");
+    } else {
+        printf("WS2812 uses an 800kHz single-wire pulse code (24 bits: GRB).\r\n");
+        printf("BIT 0\t____|\"|________________ (short high, long low)\r\n");
+        printf("BIT 1\t____|\"\"\"\"\"\"\"\"|________ (long high, short low)\r\n");
+        printf("FRAME\t G7..G0 R7..R0 B7..B0 | >50us reset low\r\n");
+        printf("\r\n");
+        if (hwled_mode_config.device == M_LED_WS2812_ONBOARD) {
+            printf("The onboard LEDs require no external wiring.\r\n\r\n");
+        } else {
+            printf("Connection:\r\n");
+            printf("{BP}\tSDO ---------------- DATA\t{LED STRIP}\r\n");
+            printf("\tVOUT --------------- VCC\r\n");
+            printf("\tGND ---------------- GND\r\n\r\n");
+        }
+    }
+
     ui_help_mode_commands(hwled_commands, hwled_commands_count);
 }
 

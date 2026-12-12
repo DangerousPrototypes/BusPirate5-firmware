@@ -145,6 +145,14 @@ void hw1wire_macro(uint32_t macro) {
 }
 
 void hw1wire_help(void) {
+    printf("Single-wire, open-drain, half-duplex bus. The Bus Pirate controls\r\n");
+    printf("the bus by pulling OWD low; the line idles high through a pull-up.\r\n");
+    printf("\r\n");
+    printf("Connection:\r\n");
+    printf("\t       +--[pull-up]-- VOUT\r\n");
+    printf("{BP}\tOWD ---+---------------- OWD\t{DEVICE}\r\n");
+    printf("\tGND --------------------- GND\r\n\r\n");
+
     ui_help_mode_commands(hw1wire_commands, hw1wire_commands_count);
 }
 

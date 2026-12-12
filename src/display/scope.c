@@ -414,8 +414,10 @@ static void scope_start(int pin) {
     // adc_init();
     // adc_gpio_init(CURRENT_SENSE);
     // adc_gpio_init(AMUX_OUT);
+    adc_busy_wait(true);
     adc_select_input(AMUX_OUT_ADC);
     amux_select_bio_for_scope(pin);
+    adc_busy_wait(false);
     timebase = display_timebase;
 
     adc_fifo_setup(true,  // Write each completed conversion to the sample FIFO

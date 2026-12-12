@@ -4,7 +4,6 @@
 #include "system_config.h"
 #include "pirate/amux.h"
 #include "command_struct.h"
-#include "display/scope.h"
 #include "pirate/psu.h"
 
 static char voltages_value[HW_PINS - 1][4];
@@ -117,7 +116,7 @@ bool monitor(void) {
     bool current_sense = psu_status.enabled;
     
     // TODO hw_adc helper functions - do conversion on request, and cache it????
-    if (scope_running) { // scope is using the analog subsystem
+    if (amux_is_locked()) {
         return 0;
     }
 

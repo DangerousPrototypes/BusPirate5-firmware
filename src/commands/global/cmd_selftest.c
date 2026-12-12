@@ -13,7 +13,6 @@
 #include "pirate/psu.h"
 #include "pirate/bio.h"
 #include "pirate/amux.h"
-#include "display/scope.h"
 #include "pirate/intercore_helpers.h"
 #include "commands/global/bug.h"
 #include "usb_rx.h"
@@ -564,7 +563,7 @@ bool selftest_la_bpio(void) {
 void cmd_selftest(void) {
     uint32_t fails = 0;
 
-    if (scope_running) { // scope is using the analog subsystem
+    if (amux_is_locked()) {
         printf("Can't self test when the scope is using the analog subsystem - use the 'd 1' command to switch to the "
                "default display\r\n");
         return;

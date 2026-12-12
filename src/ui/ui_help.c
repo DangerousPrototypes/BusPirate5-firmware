@@ -6,7 +6,6 @@
 #include "ui/ui_term.h"
 #include "command_struct.h" //remove?
 #include "ui/ui_help.h"
-#include "display/scope.h"
 #include "system_config.h"
 #include "bytecode.h"
 #include "modes.h"
@@ -194,7 +193,7 @@ void ui_help_mode_commands(const struct _mode_command_struct* commands, uint32_t
 
 // true if there is a voltage on out/vref pin
 bool ui_help_check_vout_vref(void) {
-    if (scope_running) { // scope is using the analog subsystem
+    if (amux_is_locked()) {
         return true;     // can't check, just skip
     }
 

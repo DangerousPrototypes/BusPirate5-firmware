@@ -54,6 +54,7 @@ Defined in `src/pirate/amux.h` — routes analog signals to the ADC.
 void amux_init(void);
 bool amux_select_input(uint16_t channel);
 bool amux_select_bio(uint8_t bio);
+bool amux_is_locked(void);
 uint32_t amux_read(uint8_t channel);
 uint32_t amux_read_present_channel(void);
 uint32_t amux_read_bio(uint8_t bio);
@@ -67,6 +68,7 @@ void adc_busy_wait(bool enable);
 | `amux_read_bio(bio)` | `uint32_t` | Read voltage from BIO pin (12-bit ADC) |
 | `amux_read_current()` | `uint32_t` | Read current sense (12-bit ADC) |
 | `amux_sweep()` | `void` | Read all channels, store in `hw_adc_raw[]` and `hw_adc_voltage[]` |
+| `amux_is_locked()` | `bool` | Report exclusive ADC/AMUX ownership; snapshot, not a reservation |
 | `amux_select_bio(bio)` | `bool` | Select BIO pin for measurement |
 
 ### AMUX Channel Map (BP5 REV10)

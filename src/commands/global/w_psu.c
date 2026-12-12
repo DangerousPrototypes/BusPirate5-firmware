@@ -28,7 +28,6 @@
 #include "ui/ui_const.h"
 #include "system_monitor.h"
 #include "commands/global/w_psu.h"
-#include "display/scope.h"
 #include "lib/bp_args/bp_cmd.h"
 #include "pirate/psu.h"
 #include "pirate/amux.h"
@@ -148,7 +147,7 @@ void psucmd_enable_handler(struct command_result* res) {
     }
 
     // todo: add to system config?
-    if (scope_running) { // scope is using the analog subsystem
+    if (amux_is_locked()) {
         printf("Can't turn the power supply on when the scope is using the analog subsystem - use the 'ss' command to "
                "stop the scope\r\n");
         return;

@@ -8,12 +8,12 @@
 #include "ui/ui_term.h"
 #include "usb_tx.h"
 #include "ui/ui_flags.h"
-#include "display/scope.h"
 #include "tusb.h"
 #include "pirate/psu.h"
 #include "ui/ui_toolbar.h"
 #include "ui/ui_pin_render.h"
 #include "system_monitor.h"
+#include "pirate/amux.h"
 
 /* Height of the status bar in terminal lines */
 #define STATUSBAR_HEIGHT 4
@@ -112,8 +112,8 @@ static uint32_t ui_statusbar_info(char* buf, size_t buffLen) {
         len += temp;
         cnt += temp;
     }
-    if (scope_running) { // scope is using the analog subsystem
-        temp = snprintf(&buf[len], SREM(len, buffLen), "V update slower when scope running");
+    if (amux_is_locked()) {
+        temp = snprintf(&buf[len], SREM(len, buffLen), "V update paused while ADC is locked");
         len += temp;
         cnt += temp;
     }

@@ -37,6 +37,10 @@ uint adc_spin_lock_num;        /**< Spinlock number */
 
 bool reset_adc_average = false; /**< Flag to reset ADC averaging */
 
+bool amux_is_locked(void) {
+    return scope_running;
+}
+
 /**
  * @brief Provide protected access to ADC (core-safe)
  * 
@@ -76,10 +80,10 @@ void adc_busy_wait(bool enable) {
  * - Spinlock for multi-core protection
  * - Averaging reset flag
  * 
- * @note Does nothing if scope is running (scope owns ADC)
+ * @note Does nothing while another subsystem owns the ADC
  */
 void amux_init(void) {
-    if (scope_running) { // scope is using the analog subsystem
+    if (amux_is_locked()) {
         return;
     }
 
@@ -105,7 +109,7 @@ void amux_init(void) {
  * input channel to the ADC.
  * 
  * @param channel Channel number (0-15, platform-specific defines)
- * @return true if successful, false if scope is running
+ * @return true if successful, false if the ADC is locked
  * 
  * @note Does not affect current sense input (separate ADC channel)
  * @note Channel definitions are platform-specific (see platform headers)
@@ -128,8 +132,8 @@ static void amux_set_input(uint16_t channel) {
 }
 
 bool amux_select_input(uint16_t channel) {
-    if (scope_running) {
-        return false; // scope is using the analog subsystem
+    if (amux_is_locked()) {
+        return false;
     }
     amux_set_input(channel);
     return true;
@@ -141,11 +145,11 @@ bool amux_select_input(uint16_t channel) {
  * Convenience function that maps BIO pin numbers to AMUX channels.
  * 
  * @param bio BIO pin number (0-7)
- * @return true if successful, false if scope is running
+ * @return true if successful, false if the ADC is locked
  */
 bool amux_select_bio(uint8_t bio) {
-    if (scope_running) {
-        return false; // scope is using the analog subsystem
+    if (amux_is_locked()) {
+        return false;
     }
     amux_set_input(bufio2amux(bio));
     return true;
@@ -162,16 +166,20 @@ void amux_select_bio_for_scope(uint8_t bio) {
  * Uses spinlock for multi-core safety.
  * 
  * @param channel AMUX channel number
- * @return 12-bit ADC reading (0-4095), or 0 if scope is running
+ * @return 12-bit ADC reading (0-4095), or 0 if the ADC is locked
  * 
  * @note Briefly grounds the channel before measurement to clear charge
  * @note Includes 60μs settling time
  */
 uint32_t amux_read(uint8_t channel) {
-    if (scope_running) { // scope is using the analog subsystem
+    if (amux_is_locked()) {
         return 0;
     }
     adc_busy_wait(true);
+    if (amux_is_locked()) {
+        adc_busy_wait(false);
+        return 0;
+    }
     adc_select_input(AMUX_OUT_ADC);
     amux_select_input(HW_ADC_MUX_GND); // to clear any charge from a floating pin
     amux_select_input((uint16_t)channel);
@@ -182,10 +190,14 @@ uint32_t amux_read(uint8_t channel) {
 }
 
 uint32_t amux_read_present_channel(void) {
-    if (scope_running) { // scope is using the analog subsystem
+    if (amux_is_locked()) {
         return 0;
     }
     adc_busy_wait(true);
+    if (amux_is_locked()) {
+        adc_busy_wait(false);
+        return 0;
+    }
     uint32_t ret = adc_read();
     adc_busy_wait(false);
     return ret;
@@ -193,8 +205,8 @@ uint32_t amux_read_present_channel(void) {
 
 // read from AMUX using BIO pin number
 uint32_t amux_read_bio(uint8_t bio) {
-    if (scope_running) {
-        return 0; // scope is using the analog subsystem
+    if (amux_is_locked()) {
+        return 0;
     }
     return amux_read(bufio2amux(bio));
 }
@@ -203,10 +215,14 @@ uint32_t amux_read_bio(uint8_t bio) {
 // but this is the best place for it I think
 // voltage is not /2 so we can use the full range of the ADC
 uint32_t amux_read_current(void) {
-    if (scope_running) {
-        return 0; // scope is using the analog subsystem
+    if (amux_is_locked()) {
+        return 0;
     }
     adc_busy_wait(true);
+    if (amux_is_locked()) {
+        adc_busy_wait(false);
+        return 0;
+    }
     adc_select_input(CURRENT_SENSE_ADC);
     uint32_t ret = adc_read();
     adc_busy_wait(false);
@@ -216,20 +232,24 @@ uint32_t amux_read_current(void) {
 // read all the AMUX channels and the current sense
 // place into the global arrays hw_adc_raw and hw_adc_voltage
 void amux_sweep(void) {
-    if (scope_running) { // scope is using the analog subsystem
+    if (amux_is_locked()) {
         return;
     }
     adc_busy_wait(true);
+    if (amux_is_locked()) {
+        adc_busy_wait(false);
+        return;
+    }
     adc_select_input(AMUX_OUT_ADC);
     for (int i = 0; i < HW_ADC_MUX_COUNT; i++) {
-        amux_select_input(HW_ADC_MUX_GND); // to clear any charge from a floating pin
+        amux_set_input(HW_ADC_MUX_GND); // to clear any charge from a floating pin
         busy_wait_us(10);
-        amux_select_input(i);
+        amux_set_input(i);
         busy_wait_us(60);
         hw_adc_raw[i] = adc_read();
         // hw_adc_voltage[i]=hw_adc_to_volts_x2(i); //these are X2 because a resistor divider /2
     }
-    amux_select_input(HW_ADC_MUX_GND); // to clear any charge from a floating pin
+    amux_set_input(HW_ADC_MUX_GND); // to clear any charge from a floating pin
     adc_select_input(CURRENT_SENSE_ADC);
     busy_wait_us(60);
     hw_adc_raw[HW_ADC_CURRENT_SENSE] = (adc_read() + hw_adc_raw[HW_ADC_CURRENT_SENSE]) / 2;

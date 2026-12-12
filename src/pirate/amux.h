@@ -14,6 +14,14 @@
 void amux_init(void);
 
 /**
+ * @brief Report whether normal ADC/AMUX access is locked by the oscilloscope.
+ * @return true while the oscilloscope owns the ADC/AMUX
+ * @note This is an ownership snapshot, not an atomic reservation. Readers must
+ *       still use the serialized AMUX APIs.
+ */
+bool amux_is_locked(void);
+
+/**
  * @brief Select AMUX input channel
  * @param channel Channel number (platform-specific)
  * @return true if successful, false if scope running

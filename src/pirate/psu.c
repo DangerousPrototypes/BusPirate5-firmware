@@ -21,7 +21,6 @@
 #endif
 #include "pirate/psu.h"
 #include "pirate/amux.h"
-#include "display/scope.h"
 
 #define PWM_TOP 14000 // 0x30D3
 
@@ -219,13 +218,13 @@ bool psu_vout_ok(void) {
 /// @param  None
 /// @return true if an error was detected and handled, false otherwise
 bool psu_poll_fuse_vout_error(void) {
-    if (!psu_status.enabled || scope_running) {
+    if (!psu_status.enabled || amux_is_locked()) {
         return false;
     }
 
     bool fuse_ok = psu_fuse_ok();
     bool vout_ok = psu_vout_ok();
-    if (scope_running) {
+    if (amux_is_locked()) {
         return false;
     }
 

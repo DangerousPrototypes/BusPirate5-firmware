@@ -45,7 +45,6 @@
 #include "lib/bp_args/bp_cmd.h"
 #include "commands/global/w_psu.h"
 #include "commands/global/p_pullups.h"
-#include "display/scope.h"
 #include "pirate/amux.h"
 #include "pirate/bio.h"
 #include "pirate/button.h"
@@ -192,8 +191,8 @@ static void print_no_target(uint32_t mclr) {
 // The IO buffers run from VOUT: the Bus Pirate v3's 3.3 V on VOUT, or the power supply at 3.3 V.
 // no_target tells a Bus Pirate v3 without power from the other failures.
 static bool io_reference(bool* no_target) {
-    if (scope_running) {
-        print_error("the scope is using the analog subsystem, stop it with 'ss' first\r\n");
+    if (amux_is_locked()) {
+        print_error("the analog subsystem is busy, stop its current owner first\r\n");
         return false;
     }
     bool pullups_were_on = system_config.pullup_enabled;

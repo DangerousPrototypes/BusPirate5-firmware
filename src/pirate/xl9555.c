@@ -3,7 +3,6 @@
 #include "hardware/i2c.h"
 #include "pirate.h"
 #include "command_struct.h"
-#include "display/scope.h"
 
 #define XL9555_I2C_ADDR 0x22
 #define XL9555_INPORT0 0x00

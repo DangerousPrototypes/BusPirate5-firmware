@@ -1,4 +1,5 @@
 
+/* Modified by: Bus Pirate project, 2026 */
 
 
 #include <stdio.h>
@@ -29,6 +30,7 @@
 #include "commands/up/spirom.h"
 #include "commands/up/eprom.h"
 #include "commands/up/buffer.h"
+#include "commands/up/ch32.h"
 #include "up.h"
 
 
@@ -73,11 +75,15 @@ const struct _mode_command_struct up_commands[] = {
         .def=&up_buffer_def, 
         .supress_fala_capture=true
     },
+    {   .func=&up_ch32_handler,
+        .def=&up_ch32_def,
+        .supress_fala_capture=true
+    },
 };
 
 const uint32_t up_commands_count = count_of(up_commands);
 
-static const char pin_labels[][5] = { "Vcc", "Vpp", "VccH", "VppH", "CLK", "MOSI", "MISO", "CS" };
+static const char pin_labels[][5] = { "SWIO", "Vpp", "VccH", "VppH", "CLK", "MOSI", "MISO", "CS" };
 
 // Pre-setup step. Show user menus for any configuration options.
 // The Bus Pirate hardware is not "clean" and reset at this point.
@@ -111,7 +117,6 @@ uint32_t up_setup_exc(void) {
     system_bio_update_purpose_and_label(true, M_SPI_CDI, BP_PIN_MODE, pin_labels[6]);
     
     bio_input(M_UP_VSENSE_VCC);
-    system_set_active(true, M_UP_VSENSE_VCC, &system_config.aux_active);
 
     bio_input(M_UP_VSENSE_VPP);
     system_set_active(true, M_UP_VSENSE_VPP, &system_config.aux_active);

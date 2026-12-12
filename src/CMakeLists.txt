@@ -2,6 +2,17 @@
 # Initialise the Raspberry Pi Pico SDK
 pico_sdk_init()  
 
+file(READ ${CMAKE_CURRENT_LIST_DIR}/../embed/CH32V003F4P.bin CH32V003_FIRMWARE_HEX HEX)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        ${CMAKE_CURRENT_LIST_DIR}/../embed/CH32V003F4P.bin
+)
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1, " CH32V003_FIRMWARE_BYTES "${CH32V003_FIRMWARE_HEX}")
+configure_file(
+        ${CMAKE_CURRENT_LIST_DIR}/lib/picorvd/ch32v003_firmware.inc.in
+        ${CMAKE_CURRENT_BINARY_DIR}/ch32v003_firmware.inc
+        @ONLY
+)
+
 #  set all the warnings to help reduce bugs
 # set(BP_PENDANTIC 1)
 
@@ -461,6 +472,8 @@ set(buspirate_common
 	commands/up/eprom.h
 	commands/up/buffer.c
 	commands/up/buffer.h
+	commands/up/ch32.c
+	commands/up/ch32.h
 	lib/crc/crc_crc16.c
 	lib/crc/crc_crc32.c
 	lib/crc/crc_crc32_2.c
@@ -958,6 +971,7 @@ foreach(revision ${revisions})
         target_link_libraries(${revision} ${stdlibs} )
         target_include_directories(${revision} PUBLIC
                 ${CMAKE_CURRENT_LIST_DIR}
+                ${CMAKE_CURRENT_BINARY_DIR}
                 .
         )
         pico_add_extra_outputs(${revision})

@@ -42,17 +42,20 @@
 start:
 
   pull                 side 0 [2] // Pull the address from the fifo and let the bus pull high for 300 ns
-  out y, 24            side 1 [1] // Move high 24 bits of the address to y and send the start bit
-  nop                  side 0 [2] // End the start bit and pull up for 300 ns
+  out y, 24            side 0     // Move high 24 bits of the address to y
+  set pindirs, 1       side 1 [1] // Drive the RP data pin low and select buffer output
+  set pindirs, 0       side 0 [2] // Release the data pin and select buffer input
 
   //----------
 
 addr_loop:
-  out x, 1             side 1 [0] // Short pulses are 200 ns
+  set pindirs, 1       side 1 [0] // Drive the RP data pin low and select buffer output
+  out x, 1             side 1 [0]
   jmp !x, addr_zero    side 1 [0]
   nop                  side 1 [5] // Long pulses are 800 ns
 addr_zero:
-  jmp !osre addr_loop  side 0 [2] // End the bit and pull up for 300 ns
+  set pindirs, 0       side 0 [2] // End the bit and pull up for 300 ns
+  jmp !osre addr_loop  side 0 [0]
 
   //----------
   // Branch to either read or write based on the low bit of the address.
@@ -66,8 +69,8 @@ op_read:
   set x 31             side 0 [0]
 
 read_loop:                        // Loop time 1100 ns
-  nop                  side 1 [1] // 000 ns - Start pulse. Target will drive pin low starting immediately and continue for ~800 ns to signal 0.
-  nop                  side 0 [2] // 200 ns - Release start pulse, wait for pin to rise if target isn't driving it
+  set pindirs, 1       side 1 [1] // 000 ns - Start pulse. Target will drive pin low starting immediately and continue for ~800 ns to signal 0.
+  set pindirs, 0       side 0 [2] // 200 ns - Release start pulse, wait for pin to rise if target isn't driving it
   in pins, 1           side 0 [2] // 500 ns - Read pin and then wait for target to release it.
   jmp x-- read_loop    side 0 [2] // 800 ns - Pin should be going high by now. 
 
@@ -80,11 +83,13 @@ op_write:
   pull                 side 0 [1]
 
 write_loop:
+  set pindirs, 1       side 1 [0]
   out x, 1             side 1 [0]
   jmp !x, data_zero    side 1 [0]
   nop                  side 1 [5]
 data_zero:
-  jmp !osre write_loop side 0 [2] // End the bit and pull up for 300 ns
+  set pindirs, 0       side 0 [2] // End the bit and pull up for 300 ns
+  jmp !osre write_loop side 0 [0]
 
   nop                  side 0 [6]
   jmp start            side 0 [10]

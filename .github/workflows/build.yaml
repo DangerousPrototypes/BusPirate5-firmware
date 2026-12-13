@@ -74,3 +74,42 @@ jobs:
           ${{github.workspace}}/build/src/bus_pirate*.uf2
         retention-days: 7
         if-no-files-found: error
+
+    # Size report on pull requests. This job built the PR merged into main,
+    # so the first parent of HEAD is the base: build it with the same SDK
+    # and the same cmake options as the PR build above, and compare the two
+    # builds. __FILE__ strings end up in flash, so the base is built as if it
+    # sat at the PR's path: otherwise each one would be 5 bytes longer
+    # ("base/").
+    - name: Build the base for the size report
+      id: base
+      if: ${{ github.event_name == 'pull_request' && matrix.os == 'ubuntu-latest' }}
+      continue-on-error: true
+      run: |
+        base=$(git cat-file -p HEAD | sed -n 's/^parent //p' | head -n 1)
+        git fetch --no-tags --depth=1 origin "$base"
+        git worktree add --detach base "$base"
+        export CFLAGS="-fmacro-prefix-map=${{github.workspace}}/base/=${{github.workspace}}/"
+        export CXXFLAGS="$CFLAGS"
+        cmake -S base -B base/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DBP_PICO_PLATFORM=${{matrix.board}} -DPICO_SDK_PATH=${{github.workspace}}/build/_deps/pico_sdk-src
+        cmake --build base/build --parallel --target ${{env.BUILD_TARGET}}
+
+    - name: Size report
+      if: ${{ github.event_name == 'pull_request' && matrix.os == 'ubuntu-latest' }}
+      continue-on-error: true
+      run: |
+        status=0
+        {
+          echo "### Size report for ${{ matrix.board }}"
+          echo
+          if [ "${{ steps.base.outcome }}" = success ]; then
+            echo "Base: ${{ github.base_ref }} at \`$(git -C base rev-parse --short HEAD)\`. PR: this PR merged into ${{ github.base_ref }}, \`$(git rev-parse --short HEAD)\`. This job built both with the same compiler and Pico SDK."
+            echo
+            python3 tools/size_report.py base/build/src build/src --base-src base --pr-src . || status=$?
+            [ "$status" = 0 ] || echo "tools/size_report.py failed: see the log of the step \"Size report\"."
+          else
+            echo "The base did not build: see the log of the step \"Build the base for the size report\"."
+          fi
+        } > size_report.md
+        tee -a "$GITHUB_STEP_SUMMARY" < size_report.md
+        exit "$status"

@@ -89,6 +89,12 @@ typedef struct {
     uint32_t flash_control;
     /**< Cached CH32 FLASH_CTLR value is valid. */
     bool flash_control_valid;
+    /**< Saved RISC-V x8 scratch register. */
+    uint32_t saved_x8;
+    /**< Saved RISC-V x9 scratch register. */
+    uint32_t saved_x9;
+    /**< Scratch registers were saved and must be restored. */
+    bool registers_saved;
     /**< Total SWIO register reads for the completed operation. */
     uint32_t swio_reads;
     /**< Total SWIO register writes for the completed operation. */

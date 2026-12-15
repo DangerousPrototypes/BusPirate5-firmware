@@ -339,6 +339,9 @@ static bool ch32_open(const ch32_route_t* route, ch32_operation_t* operation) {
     operation->progbuf_valid = false;
     operation->flash_control = 0;
     operation->flash_control_valid = false;
+    operation->saved_x8 = 0;
+    operation->saved_x9 = 0;
+    operation->registers_saved = false;
     operation->swio_reads = 0;
     operation->swio_writes = 0;
     operation->elapsed_us = to_us_since_boot(get_absolute_time());
@@ -348,6 +351,7 @@ static bool ch32_open(const ch32_route_t* route, ch32_operation_t* operation) {
         ch32vswio_cleanup();
         return false;
     }
+
     uint32_t abstractcs;
     if (!ch32_read_dm(DM_ABSTRACTCS, &abstractcs)) {
         ch32vswio_cleanup();
@@ -361,6 +365,18 @@ static bool ch32_open(const ch32_route_t* route, ch32_operation_t* operation) {
         ch32vswio_cleanup();
         return false;
     }
+    return true;
+}
+
+/**
+ * @brief Preserve the RISC-V scratch registers used by debug programs.
+ */
+static bool ch32_save_registers(ch32_operation_t* operation) {
+    if (!ch32_register_read(CH32_REG_X8, &operation->saved_x8) ||
+        !ch32_register_read(CH32_REG_X9, &operation->saved_x9)) {
+        return false;
+    }
+    operation->registers_saved = true;
     return true;
 }
 
@@ -682,7 +698,15 @@ fallback:
  */
 static ch32_result_t ch32_finish(
     ch32_operation_t* operation, bool halted, bool reset, ch32_result_t status) {
-    bool resumed = !halted || (reset ? ch32_reset_and_resume() : ch32_resume());
+    bool restored = true;
+    if (halted && !reset && operation->registers_saved) {
+        restored =
+            ch32_register_write(CH32_REG_X8, operation->saved_x8) &&
+            ch32_register_write(CH32_REG_X9, operation->saved_x9);
+    }
+    bool resumed =
+        restored &&
+        (!halted || (reset ? ch32_reset_and_resume() : ch32_resume()));
     ch32vswio_stats_t stats;
     ch32vswio_get_stats(&stats);
     operation->swio_reads = stats.reads;
@@ -816,6 +840,9 @@ ch32_result_t ch32_verify(
     if (!ch32_halt()) {
         return ch32_finish(operation, false, false, CH32_RESULT_HALT_FAILED);
     }
+    if (!ch32_save_registers(operation)) {
+        return ch32_finish(operation, true, false, CH32_RESULT_HALT_FAILED);
+    }
     return ch32_finish(operation, true, false, ch32_verify_open(image, operation));
 }
 
@@ -876,6 +903,9 @@ ch32_result_t ch32_dump(
     }
     if (!ch32_halt()) {
         return ch32_finish(operation, false, false, CH32_RESULT_HALT_FAILED);
+    }
+    if (!ch32_save_registers(operation)) {
+        return ch32_finish(operation, true, false, CH32_RESULT_HALT_FAILED);
     }
 
     uint8_t data[64];

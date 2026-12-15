@@ -79,6 +79,12 @@ typedef struct {
     uint32_t progress_bucket;
     /**< Use the proven halfword path instead of 64-byte fast mode. */
     bool slow_fallback;
+    /**< Total SWIO register reads for the completed operation. */
+    uint32_t swio_reads;
+    /**< Total SWIO register writes for the completed operation. */
+    uint32_t swio_writes;
+    /**< Total operation duration in microseconds. */
+    uint32_t elapsed_us;
 } ch32_operation_t;
 
 /**

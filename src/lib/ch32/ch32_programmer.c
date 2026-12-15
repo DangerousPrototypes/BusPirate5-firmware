@@ -220,6 +220,9 @@ static bool ch32_open(const ch32_route_t* route, ch32_operation_t* operation) {
     operation->progress_bucket = UINT32_MAX;
     operation->expected = 0;
     operation->actual = 0;
+    operation->swio_reads = 0;
+    operation->swio_writes = 0;
+    operation->elapsed_us = to_us_since_boot(get_absolute_time());
     if (!ch32vswio_start(route->swio_pin, route->direction_pin) ||
         !ch32_read_dm(WCH_DM_PART, &operation->part) ||
         !ch32_read_dm(DM_DMSTATUS, &operation->dm_status)) {
@@ -414,8 +417,14 @@ static bool ch32_flash_program_fast_page(
 /**
  * @brief Finish a target operation, optionally reset, resume, and detach SWIO.
  */
-static ch32_result_t ch32_finish(bool halted, bool reset, ch32_result_t status) {
+static ch32_result_t ch32_finish(
+    ch32_operation_t* operation, bool halted, bool reset, ch32_result_t status) {
     bool resumed = !halted || (reset ? ch32_reset_and_resume() : ch32_resume());
+    ch32vswio_stats_t stats;
+    ch32vswio_get_stats(&stats);
+    operation->swio_reads = stats.reads;
+    operation->swio_writes = stats.writes;
+    operation->elapsed_us = to_us_since_boot(get_absolute_time()) - operation->elapsed_us;
     ch32vswio_cleanup();
     return resumed ? status : CH32_RESULT_RESUME_FAILED;
 }
@@ -520,9 +529,9 @@ ch32_result_t ch32_probe(const ch32_route_t* route, ch32_operation_t* operation)
         return CH32_RESULT_OPEN_FAILED;
     }
     if (!ch32_halt()) {
-        return ch32_finish(false, false, CH32_RESULT_HALT_FAILED);
+        return ch32_finish(operation, false, false, CH32_RESULT_HALT_FAILED);
     }
-    return ch32_finish(true, false, CH32_RESULT_OK);
+    return ch32_finish(operation, true, false, CH32_RESULT_OK);
 }
 
 /**
@@ -535,9 +544,9 @@ ch32_result_t ch32_verify(
         return CH32_RESULT_OPEN_FAILED;
     }
     if (!ch32_halt()) {
-        return ch32_finish(false, false, CH32_RESULT_HALT_FAILED);
+        return ch32_finish(operation, false, false, CH32_RESULT_HALT_FAILED);
     }
-    return ch32_finish(true, false, ch32_verify_open(image, operation));
+    return ch32_finish(operation, true, false, ch32_verify_open(image, operation));
 }
 
 /**
@@ -549,12 +558,12 @@ ch32_result_t ch32_erase(const ch32_route_t* route, ch32_operation_t* operation)
         return CH32_RESULT_OPEN_FAILED;
     }
     if (!ch32_halt()) {
-        return ch32_finish(false, false, CH32_RESULT_HALT_FAILED);
+        return ch32_finish(operation, false, false, CH32_RESULT_HALT_FAILED);
     }
     uint32_t erase_size =
         operation->slow_fallback ? CH32_FLASH_ERASE_PAGE : 0x40u;
     if (!ch32_flash_prepare(!operation->slow_fallback)) {
-        return ch32_finish(true, true, CH32_RESULT_UNLOCK_FAILED);
+        return ch32_finish(operation, true, true, CH32_RESULT_UNLOCK_FAILED);
     }
     for (uint32_t address = CH32_FLASH_BASE;
          address < CH32_FLASH_BASE + CH32_FLASH_SIZE;
@@ -564,7 +573,7 @@ ch32_result_t ch32_erase(const ch32_route_t* route, ch32_operation_t* operation)
                   : ch32_flash_erase_fast_page(address))) {
             operation->failed_address = address;
             (void)ch32_flash_lock(!operation->slow_fallback);
-            return ch32_finish(true, true, CH32_RESULT_ERASE_FAILED);
+            return ch32_finish(operation, true, true, CH32_RESULT_ERASE_FAILED);
         }
         ch32_report_progress(
             operation,
@@ -573,9 +582,9 @@ ch32_result_t ch32_erase(const ch32_route_t* route, ch32_operation_t* operation)
             CH32_FLASH_SIZE);
     }
     if (!ch32_flash_lock(!operation->slow_fallback)) {
-        return ch32_finish(true, true, CH32_RESULT_ERASE_FAILED);
+        return ch32_finish(operation, true, true, CH32_RESULT_ERASE_FAILED);
     }
-    return ch32_finish(true, true, CH32_RESULT_OK);
+    return ch32_finish(operation, true, true, CH32_RESULT_OK);
 }
 
 ch32_result_t ch32_dump(
@@ -596,7 +605,7 @@ ch32_result_t ch32_dump(
         return CH32_RESULT_OPEN_FAILED;
     }
     if (!ch32_halt()) {
-        return ch32_finish(false, false, CH32_RESULT_HALT_FAILED);
+        return ch32_finish(operation, false, false, CH32_RESULT_HALT_FAILED);
     }
 
     uint8_t data[64];
@@ -612,19 +621,19 @@ ch32_result_t ch32_dump(
             uint32_t address = start_address + offset + i * sizeof(value);
             if (!ch32_memory_read32(address, &value)) {
                 operation->failed_address = address;
-                return ch32_finish(true, false, CH32_RESULT_READ_FAILED);
+                return ch32_finish(operation, true, false, CH32_RESULT_READ_FAILED);
             }
             memcpy(&data[i * sizeof(value)], &value, sizeof(value));
         }
         if (!write(context, data, chunk_length)) {
             operation->failed_address = start_address + offset;
-            return ch32_finish(true, false, CH32_RESULT_READ_FAILED);
+            return ch32_finish(operation, true, false, CH32_RESULT_READ_FAILED);
         }
         offset += chunk_length;
         ch32_report_progress(
             operation, CH32_PROGRESS_DUMP, offset, length);
     }
-    return ch32_finish(true, false, CH32_RESULT_OK);
+    return ch32_finish(operation, true, false, CH32_RESULT_OK);
 }
 
 /**
@@ -645,11 +654,11 @@ ch32_result_t ch32_program(
         return CH32_RESULT_OPEN_FAILED;
     }
     if (!ch32_halt()) {
-        return ch32_finish(false, false, CH32_RESULT_HALT_FAILED);
+        return ch32_finish(operation, false, false, CH32_RESULT_HALT_FAILED);
     }
     if (operation->slow_fallback) {
         if (!ch32_flash_prepare(false)) {
-            return ch32_finish(true, true, CH32_RESULT_UNLOCK_FAILED);
+            return ch32_finish(operation, true, true, CH32_RESULT_UNLOCK_FAILED);
         }
         uint32_t slow_first_page =
             image->load_address & ~(CH32_FLASH_ERASE_PAGE - 1u);
@@ -662,7 +671,7 @@ ch32_result_t ch32_program(
             if (!ch32_flash_erase_page(address)) {
                 operation->failed_address = address;
                 (void)ch32_flash_lock(false);
-                return ch32_finish(true, true, CH32_RESULT_ERASE_FAILED);
+                return ch32_finish(operation, true, true, CH32_RESULT_ERASE_FAILED);
             }
             ch32_report_progress(
                 operation,
@@ -680,24 +689,24 @@ ch32_result_t ch32_program(
             if (!ch32_image_read(image, offset, data, length)) {
                 operation->failed_address = image->load_address + offset;
                 (void)ch32_flash_lock(false);
-                return ch32_finish(true, true, CH32_RESULT_READ_FAILED);
+                return ch32_finish(operation, true, true, CH32_RESULT_READ_FAILED);
             }
             uint16_t value = data[0] | ((uint16_t)data[1] << 8);
             if (!ch32_flash_program_halfword(image->load_address + offset, value)) {
                 operation->failed_address = image->load_address + offset;
                 (void)ch32_flash_lock(false);
-                return ch32_finish(true, true, CH32_RESULT_PROGRAM_FAILED);
+                return ch32_finish(operation, true, true, CH32_RESULT_PROGRAM_FAILED);
             }
             ch32_report_progress(
                 operation, CH32_PROGRESS_PROGRAM, offset + length, image->size);
         }
         if (!ch32_flash_lock(false)) {
-            return ch32_finish(true, true, CH32_RESULT_PROGRAM_FAILED);
+            return ch32_finish(operation, true, true, CH32_RESULT_PROGRAM_FAILED);
         }
-        return ch32_finish(true, true, ch32_verify_open(image, operation));
+        return ch32_finish(operation, true, true, ch32_verify_open(image, operation));
     }
     if (!ch32_flash_prepare(true)) {
-        return ch32_finish(true, true, CH32_RESULT_UNLOCK_FAILED);
+        return ch32_finish(operation, true, true, CH32_RESULT_UNLOCK_FAILED);
     }
 
     uint32_t erase_size = 0x40u;
@@ -708,7 +717,7 @@ ch32_result_t ch32_program(
         if (!ch32_flash_erase_fast_page(address)) {
             operation->failed_address = address;
             (void)ch32_flash_lock(true);
-            return ch32_finish(true, true, CH32_RESULT_ERASE_FAILED);
+            return ch32_finish(operation, true, true, CH32_RESULT_ERASE_FAILED);
         }
         ch32_report_progress(
             operation,
@@ -725,17 +734,17 @@ ch32_result_t ch32_program(
         if (!ch32_flash_program_fast_page(image, offset, length)) {
             operation->failed_address = image->load_address + offset;
             (void)ch32_flash_lock(true);
-            return ch32_finish(true, true, CH32_RESULT_PROGRAM_FAILED);
+            return ch32_finish(operation, true, true, CH32_RESULT_PROGRAM_FAILED);
         }
         ch32_report_progress(
             operation, CH32_PROGRESS_PROGRAM, offset + length, image->size);
     }
 
     if (!ch32_flash_lock(true)) {
-        return ch32_finish(true, true, CH32_RESULT_PROGRAM_FAILED);
+        return ch32_finish(operation, true, true, CH32_RESULT_PROGRAM_FAILED);
     }
     ch32_result_t verified = ch32_verify_open(image, operation);
-    return ch32_finish(true, true, verified);
+    return ch32_finish(operation, true, true, verified);
 }
 
 /**

@@ -20,6 +20,7 @@ static struct {
     uint data_pin;
     uint direction_pin;
 } ch32vswio_pins;
+static ch32vswio_stats_t ch32vswio_stats;
 
 #define CH32SWIO_FIFO_TIMEOUT_US 100000
 
@@ -76,6 +77,8 @@ bool ch32vswio_start(int pin, int dirpin) {
 
     ch32vswio_pins.data_pin = (uint)pin;
     ch32vswio_pins.direction_pin = (uint)dirpin;
+    ch32vswio_stats.reads = 0;
+    ch32vswio_stats.writes = 0;
 
     gpio_set_drive_strength((uint)pin, GPIO_DRIVE_STRENGTH_2MA);
     gpio_set_slew_rate((uint)pin, GPIO_SLEW_RATE_SLOW);
@@ -179,6 +182,7 @@ bool ch32vswio_get_ex(uint32_t addr, uint32_t* data) {
     }
 
     *data = pio_sm_get(pio_config.pio, pio_config.sm);
+    ch32vswio_stats.reads++;
     return true;
 }
 
@@ -186,8 +190,18 @@ bool ch32vswio_put_ex(uint32_t addr, uint32_t data) {
     if (!pio_config.program) {
         return false;
     }
-    return ch32vswio_put_word(((~addr) << 1) | 0) &&
-           ch32vswio_put_word(~data);
+    bool success = ch32vswio_put_word(((~addr) << 1) | 0) &&
+                   ch32vswio_put_word(~data);
+    if (success) {
+        ch32vswio_stats.writes++;
+    }
+    return success;
+}
+
+void ch32vswio_get_stats(ch32vswio_stats_t* stats) {
+    if (stats) {
+        *stats = ch32vswio_stats;
+    }
 }
 
 uint32_t ch32vswio_get(uint32_t addr) {

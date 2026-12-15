@@ -1,0 +1,271 @@
+/*
+ * Copyright (c) 2026 Bus Pirate (http://buspirate.com)
+ */
+
+#include <ctype.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+
+#include "fatfs/ff.h"
+#include "lib/ch32/ch32_file_image.h"
+
+/**
+ * @brief Convert one hexadecimal character into a nibble.
+ */
+static bool ch32_hex_nibble(char value, uint8_t* nibble) {
+    if ((value >= '0') && (value <= '9')) {
+        *nibble = (uint8_t)(value - '0');
+        return true;
+    }
+    if ((value >= 'A') && (value <= 'F')) {
+        *nibble = (uint8_t)(value - 'A' + 10);
+        return true;
+    }
+    if ((value >= 'a') && (value <= 'f')) {
+        *nibble = (uint8_t)(value - 'a' + 10);
+        return true;
+    }
+    return false;
+}
+
+/**
+ * @brief Read and decode one byte from an Intel HEX stream.
+ */
+static bool ch32_hex_stream_byte(FIL* file, uint8_t* value) {
+    uint8_t high;
+    uint8_t low;
+    char text[2];
+    UINT bytes_read;
+    if ((f_read(file, &text[0], 1, &bytes_read) != FR_OK) || !bytes_read ||
+        (f_read(file, &text[1], 1, &bytes_read) != FR_OK) || !bytes_read ||
+        !ch32_hex_nibble(text[0], &high) || !ch32_hex_nibble(text[1], &low)) {
+        return false;
+    }
+    *value = (uint8_t)((high << 4) | low);
+    return true;
+}
+
+/**
+ * @brief Parse an Intel HEX file while optionally filling a requested range.
+ *
+ * The file is rescanned for each requested chunk, keeping RAM use bounded.
+ */
+static bool ch32_hex_read_record(
+    const ch32_file_image_context_t* context,
+    uint32_t requested_address,
+    uint8_t* buffer,
+    uint32_t length,
+    uint32_t base_address,
+    uint32_t* covered,
+    uint32_t* minimum_address,
+    uint32_t* maximum_address) {
+    FIL file;
+    if (f_open(&file, context->filename, FA_READ) != FR_OK) {
+        return false;
+    }
+
+    uint32_t segment_base = 0;
+    bool found_eof = false;
+    bool result = true;
+    *covered = 0;
+    *minimum_address = UINT32_MAX;
+    *maximum_address = 0;
+
+    while (result && !found_eof && !f_eof(&file)) {
+        char marker;
+        UINT bytes_read;
+        do {
+            if ((f_read(&file, &marker, 1, &bytes_read) != FR_OK) || !bytes_read) {
+                result = false;
+                break;
+            }
+        } while ((marker == '\r') || (marker == '\n'));
+        if (!result || (marker != ':')) {
+            result = false;
+            break;
+        }
+
+        uint8_t data_length;
+        uint8_t address_high;
+        uint8_t address_low;
+        uint8_t record_type;
+        uint8_t checksum = 0;
+        if (!ch32_hex_stream_byte(&file, &data_length) ||
+            !ch32_hex_stream_byte(&file, &address_high) ||
+            !ch32_hex_stream_byte(&file, &address_low) ||
+            !ch32_hex_stream_byte(&file, &record_type)) {
+            result = false;
+            break;
+        }
+
+        uint8_t record[256];
+        for (uint32_t i = 0; i < data_length + 1u; i++) {
+            if (!ch32_hex_stream_byte(&file, &record[i])) {
+                result = false;
+                break;
+            }
+        }
+        if (!result) {
+            break;
+        }
+        checksum = (uint8_t)(data_length + address_high + address_low + record_type);
+        for (uint32_t i = 0; i < data_length + 1u; i++) {
+            checksum = (uint8_t)(checksum + record[i]);
+        }
+        if (checksum != 0) {
+            result = false;
+            break;
+        }
+
+        uint32_t address = ((uint32_t)address_high << 8) | address_low;
+        switch (record_type) {
+            case 0x00:
+                address += segment_base;
+                if (data_length) {
+                    if (address < *minimum_address) {
+                        *minimum_address = address;
+                    }
+                    if ((address + data_length) > *maximum_address) {
+                        *maximum_address = address + data_length;
+                    }
+                }
+                for (uint32_t i = 0; i < data_length; i++) {
+                    uint32_t byte_address = address + i;
+                    if ((byte_address >= requested_address) &&
+                        (byte_address < requested_address + length) &&
+                        (byte_address >= base_address)) {
+                        buffer[byte_address - requested_address] = record[i];
+                        (*covered)++;
+                    }
+                }
+                break;
+            case 0x01:
+                if (data_length != 0) {
+                    result = false;
+                }
+                found_eof = true;
+                break;
+            case 0x02:
+                if (data_length != 2) {
+                    result = false;
+                } else {
+                    segment_base = (((uint32_t)record[0] << 8) | record[1]) << 4;
+                }
+                break;
+            case 0x03:
+            case 0x05:
+                break;
+            case 0x04:
+                if (data_length != 2) {
+                    result = false;
+                } else {
+                    segment_base = (((uint32_t)record[0] << 8) | record[1]) << 16;
+                }
+                break;
+            default:
+                result = false;
+                break;
+        }
+    }
+
+    if (f_close(&file) != FR_OK) {
+        result = false;
+    }
+    return result && found_eof;
+}
+
+/**
+ * @brief Read a bounded range from a raw binary or Intel HEX image.
+ */
+static bool ch32_file_read(void* context, uint32_t offset, uint8_t* buffer, uint32_t length) {
+    ch32_file_image_context_t* file_image = context;
+    if (file_image->intel_hex) {
+        uint32_t covered;
+        uint32_t minimum_address;
+        uint32_t maximum_address;
+        memset(buffer, 0xff, length);
+        if (!ch32_hex_read_record(
+                file_image,
+                file_image->base_address + offset,
+                buffer,
+                length,
+                file_image->base_address,
+                &covered,
+                &minimum_address,
+                &maximum_address)) {
+            return false;
+        }
+        (void)covered;
+        (void)minimum_address;
+        (void)maximum_address;
+        return true;
+    }
+
+    FIL file;
+    UINT bytes_read;
+    if (f_open(&file, file_image->filename, FA_READ) != FR_OK ||
+        f_lseek(&file, offset) != FR_OK ||
+        f_read(&file, buffer, length, &bytes_read) != FR_OK ||
+        f_close(&file) != FR_OK) {
+        return false;
+    }
+    return bytes_read == length;
+}
+
+/**
+ * @brief Open and validate an image from internal storage.
+ *
+ * Raw binaries use base_address. Intel HEX uses encoded absolute addresses
+ * and exposes the smallest contiguous range containing all data records.
+ */
+bool ch32_file_image_open(
+    ch32_file_image_context_t* context,
+    const char* filename,
+    uint32_t base_address,
+    ch32_image_source_t* image) {
+    FILINFO info;
+    if (strlen(filename) >= sizeof(context->filename) ||
+        f_stat(filename, &info) != FR_OK ||
+        info.fsize == 0) {
+        return false;
+    }
+
+    strncpy(context->filename, filename, sizeof(context->filename));
+    context->filename[sizeof(context->filename) - 1] = '\0';
+    const char* extension = strrchr(filename, '.');
+    context->intel_hex = extension && ((extension[1] | 0x20) == 'h') &&
+                         ((extension[2] | 0x20) == 'e') &&
+                         ((extension[3] | 0x20) == 'x') && !extension[4];
+    if (context->intel_hex) {
+        uint32_t covered;
+        uint32_t minimum_address;
+        uint32_t maximum_address;
+        uint8_t ignored = 0;
+        if (!ch32_hex_read_record(
+                context,
+                0,
+                &ignored,
+                0,
+                0,
+                &covered,
+                &minimum_address,
+                &maximum_address) ||
+            (minimum_address == UINT32_MAX)) {
+            return false;
+        }
+        if ((minimum_address < 0x08000000u) || (maximum_address > 0x08004000u)) {
+            return false;
+        }
+        context->base_address = minimum_address;
+        image->size = maximum_address - minimum_address;
+        image->load_address = minimum_address;
+    } else {
+        context->base_address = base_address;
+        image->size = (uint32_t)info.fsize;
+        image->load_address = base_address;
+    }
+    image->context = context;
+    image->read = ch32_file_read;
+    return true;
+}

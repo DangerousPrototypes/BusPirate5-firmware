@@ -272,6 +272,8 @@ set(buspirate_common
         commands/global/stkover.h
         commands/global/crossflash.c
         commands/global/crossflash.h
+        commands/global/ch32.c
+        commands/global/ch32.h
         commands/global/cryptocrack.c
         commands/global/cryptocrack.h
         commands/global/wiretrace.c
@@ -474,6 +476,10 @@ set(buspirate_common
 	commands/up/buffer.h
 	commands/up/ch32.c
 	commands/up/ch32.h
+        lib/ch32/ch32_programmer.c
+        lib/ch32/ch32_programmer.h
+        lib/ch32/ch32_file_image.c
+        lib/ch32/ch32_file_image.h
 	lib/crc/crc_crc16.c
 	lib/crc/crc_crc32.c
 	lib/crc/crc_crc32_2.c

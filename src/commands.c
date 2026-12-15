@@ -64,6 +64,7 @@
 #include "commands/global/logicgates.h"
 #include "commands/global/rogueprobe.h"
 #include "commands/global/crossflash.h"
+#include "commands/global/ch32.h"
 #if RPI_PLATFORM == RP2350
     #include "commands/global/otpdump.h"
 #endif
@@ -146,6 +147,7 @@ const struct _global_command_struct commands[] = {
 { .command="sigride",   .allow_hiz=true,  .func=&sigride_handler,   .def=&sigride_def,   .category=CMD_CAT_TOOLS },
 { .command="stkover",   .allow_hiz=true,  .func=&stkover_handler,   .def=&stkover_def,   .category=CMD_CAT_TOOLS },
 { .command="xflash",   .allow_hiz=true,  .func=&crossflash_handler,.def=&crossflash_def,.category=CMD_CAT_TOOLS },
+{ .command="ch32",     .allow_hiz=false,  .func=&ch32_handler,      .def=&ch32_def,      .category=CMD_CAT_TOOLS },
 { .command="crack",    .allow_hiz=true,  .func=&cryptocrack_handler,.def=&cryptocrack_def,.category=CMD_CAT_TOOLS },
 { .command="trace",    .allow_hiz=true,  .func=&wiretrace_handler, .def=&wiretrace_def, .category=CMD_CAT_TOOLS },
 { .command="gates",    .allow_hiz=true,  .func=&logicgates_handler,.def=&logicgates_def,.category=CMD_CAT_TOOLS },

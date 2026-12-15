@@ -122,7 +122,7 @@ const binmode_t binmodes[] = {
         .psu_en_current = 0,     
         .button_to_exit = true,   
         .binmode_name = arduino_ch32v003_name,
-        .binmode_setup = binmode_null_func_void,
+        .binmode_setup = arduino_ch32v003_setup,
         .binmode_service = arduino_ch32v003,
         .binmode_cleanup = arduino_ch32v003_cleanup,
     },

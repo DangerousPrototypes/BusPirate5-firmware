@@ -1,0 +1,501 @@
+/*
+ * Copyright (c) 2026 Bus Pirate (http://buspirate.com)
+ */
+
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+
+#include "pico/stdlib.h"
+
+#include "lib/ch32/ch32_programmer.h"
+#include "lib/picorvd/debug_defines.h"
+#include "lib/picorvd/picoswio.h"
+
+#define CH32_DMI_TIMEOUT_MS 100
+#define CH32_FLASH_TIMEOUT_MS 1000
+#define CH32_FLASH_BASE 0x08000000u
+#define CH32_FLASH_SIZE 0x4000u
+#define CH32_FLASH_ERASE_PAGE 0x400u
+#define CH32_FLASH_R_BASE 0x40022000u
+#define CH32_FLASH_KEYR (CH32_FLASH_R_BASE + 0x04u)
+#define CH32_FLASH_STATR (CH32_FLASH_R_BASE + 0x0Cu)
+#define CH32_FLASH_CTLR (CH32_FLASH_R_BASE + 0x10u)
+#define CH32_FLASH_ADDR (CH32_FLASH_R_BASE + 0x14u)
+
+#define CH32_FLASH_KEY1 0x45670123u
+#define CH32_FLASH_KEY2 0xCDEF89ABu
+#define CH32_FLASH_STATR_BSY 0x00000001u
+#define CH32_FLASH_STATR_WRPRTERR 0x00000010u
+#define CH32_FLASH_CTLR_PG 0x00000001u
+#define CH32_FLASH_CTLR_PER 0x00000002u
+#define CH32_FLASH_CTLR_STRT 0x00000040u
+#define CH32_FLASH_CTLR_LOCK 0x00000080u
+#define CH32_FLASH_CTLR_FLOCK 0x00008000u
+#define WCH_DM_PART 0x7Fu
+
+#define CH32_ABSTRACT_AARSIZE_32BIT 2u
+#define CH32_ABSTRACT_ACCESS_REGISTER (CH32_ABSTRACT_AARSIZE_32BIT << 20)
+#define CH32_ABSTRACT_TRANSFER (1u << 17)
+#define CH32_ABSTRACT_WRITE (1u << 16)
+#define CH32_ABSTRACT_POSTEXEC (1u << 18)
+#define CH32_REG_X8 (0x1000u + 8u)
+#define CH32_REG_X9 (0x1000u + 9u)
+#define CH32_RV32_EBREAK 0x00100073u
+#define CH32_RV32_LW_X8_0_X9 0x0004A403u
+#define CH32_RV32_SW_X8_0_X9 0x0084A023u
+#define CH32_RV32_SH_X8_0_X9 0x00849023u
+
+/**
+ * @brief Read a CH32 debug-module register.
+ */
+static bool ch32_read_dm(uint32_t address, uint32_t* value) {
+    return ch32vswio_get_ex(address, value);
+}
+
+/**
+ * @brief Write a CH32 debug-module register.
+ */
+static bool ch32_write_dm(uint32_t address, uint32_t value) {
+    return ch32vswio_put_ex(address, value);
+}
+
+/**
+ * @brief Wait for the RISC-V abstract command interface to become idle.
+ */
+static bool ch32_abstract_wait(void) {
+    absolute_time_t deadline = make_timeout_time_ms(CH32_DMI_TIMEOUT_MS);
+    while (!time_reached(deadline)) {
+        uint32_t status;
+        if (!ch32_read_dm(DM_ABSTRACTCS, &status)) {
+            return false;
+        }
+        if ((status & DM_ABSTRACTCS_BUSY) == 0) {
+            return (status & DM_ABSTRACTCS_CMDERR) == 0;
+        }
+    }
+    return false;
+}
+
+/**
+ * @brief Execute one abstract command and wait for completion.
+ */
+static bool ch32_abstract_command(uint32_t command) {
+    if (!ch32_write_dm(DM_ABSTRACTCS, DM_ABSTRACTCS_CMDERR) ||
+        !ch32_abstract_wait() ||
+        !ch32_write_dm(DM_COMMAND, command)) {
+        return false;
+    }
+    return ch32_abstract_wait();
+}
+
+/**
+ * @brief Read a 32-bit RISC-V GPR through the abstract command interface.
+ */
+static bool ch32_register_read(uint32_t regno, uint32_t* value) {
+    uint32_t command =
+        CH32_ABSTRACT_ACCESS_REGISTER | CH32_ABSTRACT_TRANSFER | (regno & 0xffffu);
+    return ch32_abstract_command(command) && ch32_read_dm(DM_DATA0, value);
+}
+
+/**
+ * @brief Write a 32-bit RISC-V GPR through the abstract command interface.
+ */
+static bool ch32_register_write(uint32_t regno, uint32_t value) {
+    uint32_t command = CH32_ABSTRACT_ACCESS_REGISTER | CH32_ABSTRACT_TRANSFER |
+                       CH32_ABSTRACT_WRITE | (regno & 0xffffu);
+    return ch32_write_dm(DM_DATA0, value) && ch32_abstract_command(command);
+}
+
+/**
+ * @brief Execute one RV32 memory instruction in the debug program buffer.
+ */
+static bool ch32_memory_program_execute(uint32_t instruction) {
+    uint32_t abstractcs;
+    if (!ch32_read_dm(DM_ABSTRACTCS, &abstractcs) ||
+        ((abstractcs >> DM_ABSTRACTCS_PROGBUFSIZE_OFFSET) & 0x1fu) < 2u) {
+        return false;
+    }
+    return ch32_write_dm(DM_PROGBUF0, instruction) &&
+           ch32_write_dm(DM_PROGBUF1, CH32_RV32_EBREAK) &&
+           ch32_abstract_command(CH32_ABSTRACT_ACCESS_REGISTER | CH32_ABSTRACT_POSTEXEC);
+}
+
+/**
+ * @brief Read aligned 32-bit target memory.
+ */
+static bool ch32_memory_read32(uint32_t address, uint32_t* value) {
+    return ch32_register_write(CH32_REG_X9, address) &&
+           ch32_memory_program_execute(CH32_RV32_LW_X8_0_X9) &&
+           ch32_register_read(CH32_REG_X8, value);
+}
+
+/**
+ * @brief Write aligned 32-bit target memory.
+ */
+static bool ch32_memory_write32(uint32_t address, uint32_t value) {
+    return ch32_register_write(CH32_REG_X9, address) &&
+           ch32_register_write(CH32_REG_X8, value) &&
+           ch32_memory_program_execute(CH32_RV32_SW_X8_0_X9);
+}
+
+/**
+ * @brief Write a 16-bit target flash/program buffer value.
+ */
+static bool ch32_memory_write16(uint32_t address, uint16_t value) {
+    return ch32_register_write(CH32_REG_X9, address) &&
+           ch32_register_write(CH32_REG_X8, value) &&
+           ch32_memory_program_execute(CH32_RV32_SH_X8_0_X9);
+}
+
+/**
+ * @brief Poll the debug status until all selected harts are halted.
+ */
+static bool ch32_wait_halted(void) {
+    absolute_time_t deadline = make_timeout_time_ms(CH32_DMI_TIMEOUT_MS);
+    while (!time_reached(deadline)) {
+        uint32_t status;
+        if (!ch32_read_dm(DM_DMSTATUS, &status)) {
+            return false;
+        }
+        if ((status & DM_DMSTATUS_ALLHALTED) != 0) {
+            return true;
+        }
+        busy_wait_us(100);
+    }
+    return false;
+}
+
+/**
+ * @brief Request a halt and wait for debug mode.
+ */
+static bool ch32_halt(void) {
+    return ch32_write_dm(DM_DMCONTROL, DM_DMCONTROL_DMACTIVE | DM_DMCONTROL_HALTREQ) &&
+           ch32_wait_halted();
+}
+
+/**
+ * @brief Resume the target and wait until it leaves debug mode.
+ */
+static bool ch32_resume(void) {
+    if (!ch32_write_dm(DM_DMCONTROL, DM_DMCONTROL_DMACTIVE | DM_DMCONTROL_RESUMEREQ)) {
+        return false;
+    }
+    absolute_time_t deadline = make_timeout_time_ms(CH32_DMI_TIMEOUT_MS);
+    while (!time_reached(deadline)) {
+        uint32_t status;
+        if (!ch32_read_dm(DM_DMSTATUS, &status)) {
+            return false;
+        }
+        if ((status & DM_DMSTATUS_ANYHALTED) == 0) {
+            return true;
+        }
+        busy_wait_us(100);
+    }
+    return false;
+}
+
+/**
+ * @brief Assert the debug-module reset request and resume the target.
+ */
+static bool ch32_reset_and_resume(void) {
+    return ch32_write_dm(DM_DMCONTROL, DM_DMCONTROL_DMACTIVE | DM_DMCONTROL_NDMRESET) &&
+           (busy_wait_ms(2), ch32_resume());
+}
+
+/**
+ * @brief Attach SWIO and validate target identification/status.
+ */
+static bool ch32_open(const ch32_route_t* route, ch32_operation_t* operation) {
+    operation->failed_address = UINT32_MAX;
+    operation->expected = 0;
+    operation->actual = 0;
+    if (!ch32vswio_start(route->swio_pin, route->direction_pin) ||
+        !ch32_read_dm(WCH_DM_PART, &operation->part) ||
+        !ch32_read_dm(DM_DMSTATUS, &operation->dm_status)) {
+        ch32vswio_cleanup();
+        return false;
+    }
+    if ((operation->part == 0) || (operation->part == UINT32_MAX) ||
+        (operation->dm_status == 0) || (operation->dm_status == UINT32_MAX) ||
+        ((operation->dm_status & DM_DMSTATUS_VERSION) == DM_DMSTATUS_VERSION_NONE)) {
+        ch32vswio_cleanup();
+        return false;
+    }
+    return true;
+}
+
+/**
+ * @brief Wait for the target flash controller to finish an operation.
+ */
+static bool ch32_flash_wait(void) {
+    absolute_time_t deadline = make_timeout_time_ms(CH32_FLASH_TIMEOUT_MS);
+    while (!time_reached(deadline)) {
+        uint32_t status;
+        if (!ch32_memory_read32(CH32_FLASH_STATR, &status)) {
+            return false;
+        }
+        if ((status & CH32_FLASH_STATR_WRPRTERR) != 0) {
+            return false;
+        }
+        if ((status & CH32_FLASH_STATR_BSY) == 0) {
+            return true;
+        }
+        tight_loop_contents();
+    }
+    return false;
+}
+
+/**
+ * @brief Set one or more flash control bits.
+ */
+static bool ch32_flash_set_control(uint32_t bits) {
+    uint32_t control;
+    return ch32_memory_read32(CH32_FLASH_CTLR, &control) &&
+           ch32_memory_write32(CH32_FLASH_CTLR, control | bits);
+}
+
+/**
+ * @brief Clear one or more flash control bits.
+ */
+static bool ch32_flash_clear_control(uint32_t bits) {
+    uint32_t control;
+    return ch32_memory_read32(CH32_FLASH_CTLR, &control) &&
+           ch32_memory_write32(CH32_FLASH_CTLR, control & ~bits);
+}
+
+/**
+ * @brief Unlock standard CH32 flash programming operations.
+ */
+static bool ch32_flash_unlock(void) {
+    return ch32_memory_write32(CH32_FLASH_KEYR, CH32_FLASH_KEY1) &&
+           ch32_memory_write32(CH32_FLASH_KEYR, CH32_FLASH_KEY2);
+}
+
+/**
+ * @brief Clear errors and lock the flash controller.
+ */
+static bool ch32_flash_lock(void) {
+    bool operation_complete = ch32_flash_wait();
+    uint32_t control;
+    bool locked = ch32_memory_write32(CH32_FLASH_STATR, CH32_FLASH_STATR_WRPRTERR) &&
+                  ch32_memory_read32(CH32_FLASH_CTLR, &control) &&
+                  ch32_memory_write32(
+                      CH32_FLASH_CTLR,
+                      (control & ~(CH32_FLASH_CTLR_STRT |
+                                   CH32_FLASH_CTLR_PG |
+                                   CH32_FLASH_CTLR_PER)) |
+                          CH32_FLASH_CTLR_FLOCK |
+                          CH32_FLASH_CTLR_LOCK);
+    return operation_complete && locked;
+}
+
+/**
+ * @brief Erase one 1 KB CH32 flash page.
+ */
+static bool ch32_flash_erase_page(uint32_t address) {
+    return ch32_flash_wait() &&
+           ch32_flash_set_control(CH32_FLASH_CTLR_PER) &&
+           ch32_memory_write32(CH32_FLASH_ADDR, address) &&
+           ch32_flash_set_control(CH32_FLASH_CTLR_STRT) &&
+           ch32_flash_wait() &&
+           ch32_flash_clear_control(CH32_FLASH_CTLR_PER);
+}
+
+/**
+ * @brief Program one 16-bit CH32 flash value.
+ */
+static bool ch32_flash_program_halfword(uint32_t address, uint16_t value) {
+    return ch32_flash_wait() &&
+           ch32_flash_set_control(CH32_FLASH_CTLR_PG) &&
+           ch32_memory_write16(address, value) &&
+           ch32_flash_wait() &&
+           ch32_flash_clear_control(CH32_FLASH_CTLR_PG);
+}
+
+/**
+ * @brief Finish a target operation, optionally reset, resume, and detach SWIO.
+ */
+static ch32_result_t ch32_finish(bool halted, bool reset, ch32_result_t status) {
+    bool resumed = !halted || (reset ? ch32_reset_and_resume() : ch32_resume());
+    ch32vswio_cleanup();
+    return resumed ? status : CH32_RESULT_RESUME_FAILED;
+}
+
+/**
+ * @brief Read a bounded range through an abstract image source.
+ */
+static bool ch32_image_read(
+    const ch32_image_source_t* image, uint32_t offset, uint8_t* buffer, uint32_t length) {
+    return image->read(image->context, offset, buffer, length);
+}
+
+/**
+ * @brief Verify an already attached and halted target.
+ */
+static ch32_result_t ch32_verify_open(
+    const ch32_image_source_t* image, ch32_operation_t* operation) {
+    uint8_t expected[2];
+    for (uint32_t offset = 0; offset < image->size; offset += sizeof(expected)) {
+        uint32_t length = image->size - offset;
+        if (length > sizeof(expected)) {
+            length = sizeof(expected);
+        }
+        memset(expected, 0, sizeof(expected));
+        uint32_t target_address = image->load_address + offset;
+        uint32_t aligned_address = target_address & ~3u;
+        uint32_t read_value;
+        if (!ch32_image_read(image, offset, expected, length) ||
+            !ch32_memory_read32(aligned_address, &read_value)) {
+            operation->failed_address = target_address;
+            return CH32_RESULT_READ_FAILED;
+        }
+        operation->actual = (read_value >> (8u * (target_address & 3u))) & 0xffffu;
+        operation->expected = expected[0] |
+                               ((uint32_t)expected[1] << 8);
+        for (uint32_t byte = 0; byte < length; byte++) {
+            if ((uint8_t)(operation->actual >> (8u * byte)) != expected[byte]) {
+                operation->failed_address = target_address + byte;
+                return CH32_RESULT_VERIFY_FAILED;
+            }
+        }
+    }
+    return CH32_RESULT_OK;
+}
+
+/**
+ * @brief Probe, halt, and resume a CH32 target.
+ * @return Result of the complete operation.
+ */
+ch32_result_t ch32_probe(const ch32_route_t* route, ch32_operation_t* operation) {
+    if (!ch32_open(route, operation)) {
+        return CH32_RESULT_OPEN_FAILED;
+    }
+    if (!ch32_halt()) {
+        return ch32_finish(false, false, CH32_RESULT_HALT_FAILED);
+    }
+    return ch32_finish(true, false, CH32_RESULT_OK);
+}
+
+/**
+ * @brief Verify target flash against an image without modifying it.
+ * @return Result of the complete operation.
+ */
+ch32_result_t ch32_verify(
+    const ch32_route_t* route, const ch32_image_source_t* image, ch32_operation_t* operation) {
+    if (!ch32_open(route, operation)) {
+        return CH32_RESULT_OPEN_FAILED;
+    }
+    if (!ch32_halt()) {
+        return ch32_finish(false, false, CH32_RESULT_HALT_FAILED);
+    }
+    return ch32_finish(true, false, ch32_verify_open(image, operation));
+}
+
+/**
+ * @brief Erase the complete CH32 user flash.
+ * @return Result of the complete operation.
+ */
+ch32_result_t ch32_erase(const ch32_route_t* route, ch32_operation_t* operation) {
+    if (!ch32_open(route, operation)) {
+        return CH32_RESULT_OPEN_FAILED;
+    }
+    if (!ch32_halt()) {
+        return ch32_finish(false, false, CH32_RESULT_HALT_FAILED);
+    }
+    if (!ch32_flash_unlock()) {
+        return ch32_finish(true, true, CH32_RESULT_UNLOCK_FAILED);
+    }
+    for (uint32_t address = CH32_FLASH_BASE;
+         address < CH32_FLASH_BASE + CH32_FLASH_SIZE;
+         address += CH32_FLASH_ERASE_PAGE) {
+        if (!ch32_flash_erase_page(address)) {
+            operation->failed_address = address;
+            (void)ch32_flash_lock();
+            return ch32_finish(true, true, CH32_RESULT_ERASE_FAILED);
+        }
+    }
+    if (!ch32_flash_lock()) {
+        return ch32_finish(true, true, CH32_RESULT_ERASE_FAILED);
+    }
+    return ch32_finish(true, true, CH32_RESULT_OK);
+}
+
+/**
+ * @brief Erase, program, verify, reset, and resume target flash.
+ * @return Result of the complete operation.
+ */
+ch32_result_t ch32_program(
+    const ch32_route_t* route, const ch32_image_source_t* image, ch32_operation_t* operation) {
+    uint32_t program_size = (image->size + 1u) & ~1u;
+    if ((image->size == 0) || ((image->load_address & 1u) != 0) ||
+        (image->load_address < CH32_FLASH_BASE) ||
+        (image->load_address > CH32_FLASH_BASE + CH32_FLASH_SIZE) ||
+        (program_size > (CH32_FLASH_BASE + CH32_FLASH_SIZE - image->load_address))) {
+        return CH32_RESULT_PROGRAM_FAILED;
+    }
+    if (!ch32_open(route, operation)) {
+        return CH32_RESULT_OPEN_FAILED;
+    }
+    if (!ch32_halt()) {
+        return ch32_finish(false, false, CH32_RESULT_HALT_FAILED);
+    }
+    if (!ch32_flash_unlock()) {
+        return ch32_finish(true, true, CH32_RESULT_UNLOCK_FAILED);
+    }
+
+    uint32_t first_page = image->load_address & ~(CH32_FLASH_ERASE_PAGE - 1u);
+    uint32_t end = (image->load_address + program_size + CH32_FLASH_ERASE_PAGE - 1u) &
+                   ~(CH32_FLASH_ERASE_PAGE - 1u);
+    for (uint32_t address = first_page; address < end; address += CH32_FLASH_ERASE_PAGE) {
+        if (!ch32_flash_erase_page(address)) {
+            operation->failed_address = address;
+            (void)ch32_flash_lock();
+            return ch32_finish(true, true, CH32_RESULT_ERASE_FAILED);
+        }
+    }
+
+    uint8_t data[2];
+    for (uint32_t offset = 0; offset < image->size; offset += sizeof(data)) {
+        memset(data, 0xff, sizeof(data));
+        uint32_t length = image->size - offset;
+        if (length > sizeof(data)) {
+            length = sizeof(data);
+        }
+        if (!ch32_image_read(image, offset, data, length)) {
+            operation->failed_address = image->load_address + offset;
+            (void)ch32_flash_lock();
+            return ch32_finish(true, true, CH32_RESULT_READ_FAILED);
+        }
+        uint16_t value = data[0] | ((uint16_t)data[1] << 8);
+        if (!ch32_flash_program_halfword(image->load_address + offset, value)) {
+            operation->failed_address = image->load_address + offset;
+            (void)ch32_flash_lock();
+            return ch32_finish(true, true, CH32_RESULT_PROGRAM_FAILED);
+        }
+    }
+
+    if (!ch32_flash_lock()) {
+        return ch32_finish(true, true, CH32_RESULT_PROGRAM_FAILED);
+    }
+    ch32_result_t verified = ch32_verify_open(image, operation);
+    return ch32_finish(true, true, verified);
+}
+
+/**
+ * @brief Convert a programmer result into a human-readable string.
+ */
+const char* ch32_result_string(ch32_result_t status) {
+    switch (status) {
+        case CH32_RESULT_OK: return "success";
+        case CH32_RESULT_OPEN_FAILED: return "target probe failed";
+        case CH32_RESULT_HALT_FAILED: return "unable to halt target";
+        case CH32_RESULT_READ_FAILED: return "image or target read failed";
+        case CH32_RESULT_UNLOCK_FAILED: return "unable to unlock flash";
+        case CH32_RESULT_ERASE_FAILED: return "flash erase failed";
+        case CH32_RESULT_PROGRAM_FAILED: return "flash programming failed";
+        case CH32_RESULT_VERIFY_FAILED: return "verification failed";
+        case CH32_RESULT_RESUME_FAILED: return "unable to resume target";
+    }
+    return "unknown error";
+}

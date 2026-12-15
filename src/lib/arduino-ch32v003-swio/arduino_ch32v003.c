@@ -28,34 +28,95 @@ void target_power(int x){
 #define PROTOCOL_WRITE_REG 'w'
 #define PROTOCOL_READ_REG  'r'
 
-const char arduino_ch32v003_name[]="Arduino CH32V003 SWIO";
+const char arduino_ch32v003_name[]="PicoRVD CH32V003 SWIO";
 
-void arduino_ch32v003_cleanup(void){
-    ch32vswio_cleanup();
+enum ch32_binmode_state {
+    CH32_BINMODE_IDLE,
+    CH32_BINMODE_WRITE_REG,
+    CH32_BINMODE_WRITE_VALUE,
+    CH32_BINMODE_READ_REG,
+};
+
+enum ch32_binmode_flag {
+    CH32_BINMODE_STARTED = 1u << 0,
+};
+
+static uint32_t ch32_binmode_flags;
+static enum ch32_binmode_state ch32_binmode_state;
+static uint8_t ch32_binmode_register;
+static uint32_t ch32_binmode_value;
+static uint8_t ch32_binmode_value_bytes;
+
+/**
+ * @brief Initialize the PicoRVD-compatible binary mode pin and parser state.
+ */
+void arduino_ch32v003_setup(void) {
+    system_bio_update_purpose_and_label(true, BIO0, BP_PIN_MODE, "SWIO");
+    bio_input(BIO0);
+    ch32_binmode_state = CH32_BINMODE_IDLE;
+    ch32_binmode_flags = 0;
 }
 
+/**
+ * @brief Release SWIO and target power owned by the PicoRVD binary mode.
+ */
+void arduino_ch32v003_cleanup(void) {
+    ch32vswio_cleanup();
+    target_power(0);
+    bio_input(BIO0);
+    system_bio_update_purpose_and_label(false, BIO0, BP_PIN_MODE, 0);
+}
+
+/**
+ * @brief Service the original PicoRVD UART/SWIO byte protocol.
+ */
 void arduino_ch32v003(void) {
-    uint8_t reg;
-    uint32_t val;
-
-    if(!tud_cdc_n_connected(1)) return;  
-
-    /*if(!system_config.rts){
-        //RTS is high, simulate arduino reset
-        //uart_init();
-        //swio_init();
-        
+    if (!tud_cdc_n_connected(1)) {
+        ch32_binmode_flags &= ~CH32_BINMODE_STARTED;
+        ch32_binmode_state = CH32_BINMODE_IDLE;
+        return;
+    }
+    if ((ch32_binmode_flags & CH32_BINMODE_STARTED) == 0) {
         bin_tx_fifo_put(PROTOCOL_START);
-        system_config.rts=1;
-    }*/
+        ch32_binmode_flags |= CH32_BINMODE_STARTED;
+    }
 
-    char c;
+    uint8_t c;
+    if (bin_rx_fifo_try_get(&c)) {
+        if (ch32_binmode_state == CH32_BINMODE_WRITE_REG) {
+            ch32_binmode_register = c;
+            ch32_binmode_value = 0;
+            ch32_binmode_value_bytes = 0;
+            ch32_binmode_state = CH32_BINMODE_WRITE_VALUE;
+            return;
+        }
+        if (ch32_binmode_state == CH32_BINMODE_WRITE_VALUE) {
+            ch32_binmode_value |= (uint32_t)c << (8u * ch32_binmode_value_bytes);
+            ch32_binmode_value_bytes++;
+            if (ch32_binmode_value_bytes == 4) {
+                if (ch32vswio_put_ex(ch32_binmode_register, ch32_binmode_value)) {
+                    bin_tx_fifo_put(PROTOCOL_ACK);
+                }
+                ch32_binmode_state = CH32_BINMODE_IDLE;
+            }
+            return;
+        }
+        if (ch32_binmode_state == CH32_BINMODE_READ_REG) {
+            uint32_t value;
+            if (ch32vswio_get_ex(c, &value)) {
+                for (uint8_t i = 0; i < 4; i++) {
+                    bin_tx_fifo_put((uint8_t)(value >> (8u * i)));
+                }
+            }
+            ch32_binmode_state = CH32_BINMODE_IDLE;
+            return;
+        }
 
-    if(bin_rx_fifo_try_get(&c)) { //co-op multitask
         switch (c) {
             case PROTOCOL_TEST:
-                ch32vswio_reset(bio2bufiopin[BIO0], bio2bufdirpin[BIO0]);
-                bin_tx_fifo_put(PROTOCOL_ACK);
+                if (ch32vswio_start(bio2bufiopin[BIO0], bio2bufdirpin[BIO0])) {
+                    bin_tx_fifo_put(PROTOCOL_ACK);
+                }
                 break;
             case PROTOCOL_POWER_ON:
                 target_power(1);
@@ -66,29 +127,10 @@ void arduino_ch32v003(void) {
                 bin_tx_fifo_put(PROTOCOL_ACK);
                 break;
             case PROTOCOL_WRITE_REG:
-                //fread(&reg, sizeof(uint8_t), 1, uart);
-                bin_rx_fifo_get_blocking(&reg);
-                //fread(&val, sizeof(uint32_t), 1, uart);
-                for(uint8_t i=0;i<4;i++){
-                    val=(val>>8);
-                    bin_rx_fifo_get_blocking(&c);
-                    val|=(c<<24);
-                }
-                //swio_write_reg(reg, val);
-                ch32vswio_put(reg, val);
-                bin_tx_fifo_put(PROTOCOL_ACK);
+                ch32_binmode_state = CH32_BINMODE_WRITE_REG;
                 break;
             case PROTOCOL_READ_REG:
-                //fread(&reg, sizeof(uint8_t), 1, uart);
-                bin_rx_fifo_get_blocking(&reg);
-                //val = swio_read_reg(reg);
-                val = ch32vswio_get(reg);
-                //fwrite(&val, sizeof(uint32_t), 1, uart);
-                for(uint8_t i=0;i<4;i++){
-                    c=val&0xff;
-                    bin_tx_fifo_put(c);
-                    val=val>>8;
-                }
+                ch32_binmode_state = CH32_BINMODE_READ_REG;
                 break;
         }
     }

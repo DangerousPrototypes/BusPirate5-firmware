@@ -189,6 +189,17 @@ static bool ch32_hex_read_range(
     uint32_t requested_address,
     uint8_t* buffer,
     uint32_t length) {
+    if (requested_address == context->base_address) {
+        context->hex_file_offset = 0;
+        context->hex_segment_base = 0;
+        context->hex_record_address = 0;
+        context->hex_record_index = 0;
+        context->hex_record_length = 0;
+        context->hex_record_checksum = 0;
+        context->hex_absolute_address = false;
+        context->hex_in_record = false;
+        context->hex_eof = false;
+    }
     FIL file;
     if (context->hex_eof ||
         f_open(&file, context->filename, FA_READ) != FR_OK ||

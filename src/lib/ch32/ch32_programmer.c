@@ -168,6 +168,30 @@ static bool ch32_memory_write16(
 }
 
 /**
+ * @brief Read a block of words from a 2-byte-aligned address.
+ */
+static bool ch32_memory_read_block32_unaligned(
+    ch32_operation_t* operation,
+    uint32_t address,
+    uint32_t* values,
+    uint32_t count) {
+    uint32_t shift = (address & 3u) * 8u;
+    uint32_t aligned = address & ~3u;
+    for (uint32_t index = 0; index < count; index++) {
+        uint32_t low;
+        uint32_t high = 0;
+        if (!ch32_memory_read32(operation, aligned, &low) ||
+            (shift && !ch32_memory_read32(
+                          operation, aligned + 4u, &high))) {
+            return false;
+        }
+        values[index] = (low >> shift) | (high << (32u - shift));
+        aligned += 4u;
+    }
+    return true;
+}
+
+/**
  * @brief Read a contiguous aligned block while the target increments x9.
  *
  * The three-word program remains resident for all words in the block.
@@ -180,7 +204,11 @@ static bool ch32_memory_read_block32_direct(
     if (!count) {
         return true;
     }
-    if ((address & 3u) || (operation->progbuf_size < 3u)) {
+    if (address & 3u) {
+        return ch32_memory_read_block32_unaligned(
+            operation, address, values, count);
+    }
+    if (operation->progbuf_size < 3u) {
         return false;
     }
     if (!operation->progbuf_valid ||
@@ -218,7 +246,11 @@ static bool ch32_memory_read_block32(
     if (!count) {
         return true;
     }
-    if ((address & 3u) || (operation->progbuf_size < 3u)) {
+    if (address & 3u) {
+        return ch32_memory_read_block32_unaligned(
+            operation, address, values, count);
+    }
+    if (operation->progbuf_size < 3u) {
         return false;
     }
     bool autoexec_enabled = false;

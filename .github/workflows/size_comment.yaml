@@ -1,0 +1,55 @@
+name: Size report comment
+
+# Posts the size report of a pull request's CMake run as a comment on the pull
+# request. The CMake run of a pull request from a fork gets a read-only token
+# and cannot comment, so this workflow does it once the run completes:
+# workflow_run starts it from main, with a token that can comment.
+# tools/size_comment.py downloads the size-report-* artifacts of the run, reads
+# them in memory and checks every line; it runs no code from the pull request.
+on:
+  workflow_run:
+    workflows: [ "CMake" ]
+    types: [ completed ]
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+
+# One run at a time for each pull request branch, all of them queued, so that
+# two runs never write the comment at once. The id of a repository stays when
+# it is renamed.
+concurrency:
+  group: size-comment-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+  queue: max
+
+jobs:
+  comment:
+    # Only runs of build.yaml (the script checks the path again: == here
+    # ignores case). A run that built nothing, for another label, has no
+    # report, and one that waits for approval completes again once it runs.
+    if: ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.path == '.github/workflows/build.yaml' && github.event.workflow_run.conclusion != 'skipped' && github.event.workflow_run.conclusion != 'action_required' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    # The script reads SIZE_REPORT_ONLY_WITH_LABEL from main's build.yaml.
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        sparse-checkout: |
+          tools/size_comment.py
+          .github/workflows/build.yaml
+        sparse-checkout-cone-mode: false
+
+    # The values of the event go through the environment, never into the
+    # script: a branch name can hold shell syntax.
+    - name: Post the size report
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RUN_ID: ${{ github.event.workflow_run.id }}
+        CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+        HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        WORKFLOW_PATH: ${{ github.event.workflow_run.path }}
+      run: python3 -I tools/size_comment.py

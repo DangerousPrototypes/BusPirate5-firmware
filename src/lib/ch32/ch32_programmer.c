@@ -233,6 +233,8 @@ static bool ch32_open(const ch32_route_t* route, ch32_operation_t* operation) {
     operation->progbuf_instruction = 0;
     operation->progbuf_size = 0;
     operation->progbuf_valid = false;
+    operation->flash_control = 0;
+    operation->flash_control_valid = false;
     operation->swio_reads = 0;
     operation->swio_writes = 0;
     operation->elapsed_us = to_us_since_boot(get_absolute_time());
@@ -283,18 +285,43 @@ static bool ch32_flash_wait(ch32_operation_t* operation) {
  * @brief Set one or more flash control bits.
  */
 static bool ch32_flash_set_control(ch32_operation_t* operation, uint32_t bits) {
-    uint32_t control;
-    return ch32_memory_read32(operation, CH32_FLASH_CTLR, &control) &&
-           ch32_memory_write32(operation, CH32_FLASH_CTLR, control | bits);
+    if (!operation->flash_control_valid) {
+        if (!ch32_memory_read32(
+                operation, CH32_FLASH_CTLR, &operation->flash_control)) {
+            return false;
+        }
+        operation->flash_control_valid = true;
+    }
+    uint32_t control = operation->flash_control | bits;
+    if (!ch32_memory_write32(operation, CH32_FLASH_CTLR, control)) {
+        operation->flash_control_valid = false;
+        return false;
+    }
+    operation->flash_control =
+        control & ~(CH32_FLASH_CTLR_STRT |
+                    CH32_FLASH_CTLR_BUF_LOAD |
+                    CH32_FLASH_CTLR_BUF_RST);
+    return true;
 }
 
 /**
  * @brief Clear one or more flash control bits.
  */
 static bool ch32_flash_clear_control(ch32_operation_t* operation, uint32_t bits) {
-    uint32_t control;
-    return ch32_memory_read32(operation, CH32_FLASH_CTLR, &control) &&
-           ch32_memory_write32(operation, CH32_FLASH_CTLR, control & ~bits);
+    if (!operation->flash_control_valid) {
+        if (!ch32_memory_read32(
+                operation, CH32_FLASH_CTLR, &operation->flash_control)) {
+            return false;
+        }
+        operation->flash_control_valid = true;
+    }
+    uint32_t control = operation->flash_control & ~bits;
+    if (!ch32_memory_write32(operation, CH32_FLASH_CTLR, control)) {
+        operation->flash_control_valid = false;
+        return false;
+    }
+    operation->flash_control = control;
+    return true;
 }
 
 /**
@@ -319,43 +346,50 @@ static bool ch32_flash_unlock_fast(ch32_operation_t* operation) {
  */
 static bool ch32_flash_lock(ch32_operation_t* operation, bool fast) {
     bool operation_complete = ch32_flash_wait(operation);
-    uint32_t control;
     if (!ch32_memory_write32(
             operation, CH32_FLASH_STATR, CH32_FLASH_STATR_WRPRTERR) ||
-        !ch32_memory_read32(operation, CH32_FLASH_CTLR, &control)) {
+        !operation->flash_control_valid) {
         return false;
     }
-    control &= ~(CH32_FLASH_CTLR_STRT |
-                 CH32_FLASH_CTLR_PG |
-                 CH32_FLASH_CTLR_PER |
-                 CH32_FLASH_CTLR_PAGE_PG |
-                 CH32_FLASH_CTLR_PAGE_ER |
-                 CH32_FLASH_CTLR_BUF_LOAD |
-                 CH32_FLASH_CTLR_BUF_RST);
+    uint32_t control = operation->flash_control &
+                       ~(CH32_FLASH_CTLR_STRT |
+                         CH32_FLASH_CTLR_PG |
+                         CH32_FLASH_CTLR_PER |
+                         CH32_FLASH_CTLR_PAGE_PG |
+                         CH32_FLASH_CTLR_PAGE_ER |
+                         CH32_FLASH_CTLR_BUF_LOAD |
+                         CH32_FLASH_CTLR_BUF_RST);
 
     if (fast) {
-        if (!ch32_memory_write32(
-                operation, CH32_FLASH_CTLR, control | CH32_FLASH_CTLR_FLOCK) ||
-            !ch32_memory_read32(operation, CH32_FLASH_CTLR, &control)) {
+        control |= CH32_FLASH_CTLR_FLOCK;
+        if (!ch32_memory_write32(operation, CH32_FLASH_CTLR, control)) {
+            operation->flash_control_valid = false;
             return false;
         }
+        operation->flash_control = control;
     }
-    return operation_complete &&
-           ch32_memory_write32(
-               operation, CH32_FLASH_CTLR, control | CH32_FLASH_CTLR_LOCK);
+    control |= CH32_FLASH_CTLR_LOCK;
+    if (!operation_complete ||
+        !ch32_memory_write32(operation, CH32_FLASH_CTLR, control)) {
+        operation->flash_control_valid = false;
+        return false;
+    }
+    operation->flash_control = control;
+    return true;
 }
 
 /**
  * @brief Normalize flash control state before beginning a new operation.
  */
 static bool ch32_flash_prepare(ch32_operation_t* operation, bool fast) {
-    uint32_t control;
     if (!ch32_flash_unlock_fast(operation) ||
         !ch32_memory_write32(
             operation, CH32_FLASH_STATR, CH32_FLASH_STATR_WRPRTERR) ||
-        !ch32_memory_read32(operation, CH32_FLASH_CTLR, &control)) {
+        !ch32_memory_read32(operation, CH32_FLASH_CTLR, &operation->flash_control)) {
         return false;
     }
+    operation->flash_control_valid = true;
+    uint32_t control = operation->flash_control;
     control &= ~(CH32_FLASH_CTLR_STRT |
                  CH32_FLASH_CTLR_PG |
                  CH32_FLASH_CTLR_PER |
@@ -366,7 +400,12 @@ static bool ch32_flash_prepare(ch32_operation_t* operation, bool fast) {
     if (!fast) {
         control |= CH32_FLASH_CTLR_FLOCK;
     }
-    return ch32_memory_write32(operation, CH32_FLASH_CTLR, control);
+    if (!ch32_memory_write32(operation, CH32_FLASH_CTLR, control)) {
+        operation->flash_control_valid = false;
+        return false;
+    }
+    operation->flash_control = control;
+    return true;
 }
 
 /**

@@ -85,6 +85,10 @@ typedef struct {
     uint8_t progbuf_size;
     /**< Last PROGBUF0 instruction is valid. */
     bool progbuf_valid;
+    /**< Cached CH32 FLASH_CTLR value. */
+    uint32_t flash_control;
+    /**< Cached CH32 FLASH_CTLR value is valid. */
+    bool flash_control_valid;
     /**< Total SWIO register reads for the completed operation. */
     uint32_t swio_reads;
     /**< Total SWIO register writes for the completed operation. */

@@ -26,6 +26,7 @@ enum ch32_action {
     CH32_ACTION_VERIFY,
     CH32_ACTION_PROGRAM,
     CH32_ACTION_ERASE,
+    CH32_ACTION_DUMP,
 };
 
 static const bp_command_action_t ch32_actions[] = {
@@ -33,6 +34,7 @@ static const bp_command_action_t ch32_actions[] = {
     { CH32_ACTION_VERIFY, "verify", T_HELP_CH32_VERIFY },
     { CH32_ACTION_PROGRAM, "program", T_HELP_CH32_PROGRAM },
     { CH32_ACTION_ERASE, "erase", T_HELP_CH32_ERASE },
+    { CH32_ACTION_DUMP, "dump", T_HELP_CH32_DUMP },
 };
 
 static const bp_command_opt_t ch32_opts[] = {
@@ -45,11 +47,12 @@ static const bp_command_opt_t ch32_opts[] = {
 };
 
 static const char* const ch32_usage[] = {
-    "ch32 [probe|verify|program|erase] [-p <0-7>] [-f <file>] [-b <addr>] [-y] [-s]",
+    "ch32 [probe|verify|program|erase|dump] [-p <0-7>] [-f <file>] [-b <addr>] [-y] [-s]",
     "Probe:%s ch32 probe -p 0",
     "Program binary:%s ch32 program -f firmware.bin -p 0",
     "Program Intel HEX:%s ch32 program -f firmware.hex -p 0",
     "Verify file:%s ch32 verify -f firmware.bin -p 0",
+    "Dump flash:%s ch32 dump -f dump.bin -p 0",
 };
 
 const bp_command_def_t ch32_def = {
@@ -134,6 +137,9 @@ static void ch32_progress(
             case CH32_PROGRESS_VERIFY:
                 printf("Verify: ");
                 break;
+            case CH32_PROGRESS_DUMP:
+                printf("Dump: ");
+                break;
         }
         state->phase = phase;
         state->line_open = true;
@@ -146,6 +152,21 @@ static void ch32_progress(
     }
 }
 
+typedef struct {
+    FIL file;
+    bool valid;
+} ch32_dump_file_t;
+
+/**
+ * @brief Write one streamed CH32 dump chunk to a file.
+ */
+static bool ch32_dump_write(void* context, const uint8_t* data, uint32_t length) {
+    ch32_dump_file_t* output = context;
+    UINT bytes_written;
+    return f_write(&output->file, data, length, &bytes_written) == FR_OK &&
+           bytes_written == length;
+}
+
 /**
  * @brief Handle the global CH32 probe/program/verify/erase command.
  */
@@ -155,6 +176,7 @@ void ch32_handler(struct command_result* res) {
     uint32_t base = 0x08000000u;
     char filename[13];
     bool file_required = false;
+    ch32_dump_file_t dump_file = { .valid = false };
 
     if (bp_cmd_help_check(&ch32_def, res->help_flag)) {
         return;
@@ -167,7 +189,9 @@ void ch32_handler(struct command_result* res) {
         pin = 0;
     }
     (void)bp_cmd_get_uint32(&ch32_def, 'b', &base);
-    file_required = (action == CH32_ACTION_PROGRAM) || (action == CH32_ACTION_VERIFY);
+    file_required = (action == CH32_ACTION_PROGRAM) ||
+                    (action == CH32_ACTION_VERIFY) ||
+                    (action == CH32_ACTION_DUMP);
     if (file_required && !bp_file_get_name_flag(&ch32_def, 'f', filename, sizeof(filename))) {
         return;
     }
@@ -201,7 +225,17 @@ void ch32_handler(struct command_result* res) {
     operation.progress_context = &progress_state;
     operation.slow_fallback = bp_cmd_find_flag(&ch32_def, 's');
 
-    if (file_required && !ch32_file_image_open(&file_context, filename, base, &image)) {
+    if ((action == CH32_ACTION_DUMP) &&
+        (f_open(&dump_file.file, filename, FA_WRITE | FA_CREATE_NEW) != FR_OK)) {
+        printf("Unable to create dump file %s\r\n", filename);
+        system_config.error = true;
+        goto cleanup;
+    }
+    dump_file.valid = action == CH32_ACTION_DUMP;
+
+    if ((action != CH32_ACTION_DUMP) &&
+        file_required &&
+        !ch32_file_image_open(&file_context, filename, base, &image)) {
         printf("Unable to load image file %s\r\n", filename);
         system_config.error = true;
         goto cleanup;
@@ -237,6 +271,18 @@ void ch32_handler(struct command_result* res) {
                 printf("CH32 flash erased (16384 bytes)\r\n");
             }
             break;
+        case CH32_ACTION_DUMP:
+            result = ch32_dump(
+                &route,
+                base,
+                0x4000u,
+                &dump_file,
+                ch32_dump_write,
+                &operation);
+            if (result == CH32_RESULT_OK) {
+                printf("CH32 flash dumped to %s (16384 bytes)\r\n", filename);
+            }
+            break;
         default:
             bp_cmd_help_show(&ch32_def);
             goto cleanup;
@@ -252,5 +298,9 @@ void ch32_handler(struct command_result* res) {
     }
 
 cleanup:
+    if (dump_file.valid && (f_close(&dump_file.file) != FR_OK)) {
+        printf("Error closing dump file %s\r\n", filename);
+        system_config.error = true;
+    }
     ch32_release_bio((uint8_t)pin);
 }

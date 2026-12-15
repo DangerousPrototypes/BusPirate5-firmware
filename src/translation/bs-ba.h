@@ -658,6 +658,7 @@ static char const * const bs_ba[T_LAST_ITEM_ALWAYS_AT_THE_END]={
     [ T_HELP_CH32_VERIFY               ] = NULL,
     [ T_HELP_CH32_PROGRAM              ] = NULL,
     [ T_HELP_CH32_ERASE                ] = NULL,
+    [ T_HELP_CH32_DUMP                 ] = NULL,
     [ T_HELP_CH32_FILE_FLAG            ] = NULL,
     [ T_HELP_CH32_PIN_FLAG             ] = NULL,
     [ T_HELP_CH32_BASE_FLAG            ] = NULL,

@@ -323,7 +323,7 @@ static bool ch32_flash_lock(bool fast) {
 /**
  * @brief Normalize flash control state before beginning a new operation.
  */
-static bool ch32_flash_prepare(void) {
+static bool ch32_flash_prepare(bool fast) {
     uint32_t control;
     if (!ch32_flash_unlock_fast() ||
         !ch32_memory_write32(CH32_FLASH_STATR, CH32_FLASH_STATR_WRPRTERR) ||
@@ -337,6 +337,9 @@ static bool ch32_flash_prepare(void) {
                  CH32_FLASH_CTLR_PAGE_ER |
                  CH32_FLASH_CTLR_BUF_LOAD |
                  CH32_FLASH_CTLR_BUF_RST);
+    if (!fast) {
+        control |= CH32_FLASH_CTLR_FLOCK;
+    }
     return ch32_memory_write32(CH32_FLASH_CTLR, control);
 }
 
@@ -385,7 +388,8 @@ static bool ch32_flash_program_fast_page(
     uint32_t length = page_size;
     if (!ch32_image_read(image, offset, data, length) ||
         !ch32_flash_wait() ||
-        !ch32_flash_set_control(CH32_FLASH_CTLR_PAGE_PG | CH32_FLASH_CTLR_BUF_RST) ||
+        !ch32_flash_set_control(CH32_FLASH_CTLR_PAGE_PG) ||
+        !ch32_flash_set_control(CH32_FLASH_CTLR_BUF_RST) ||
         !ch32_flash_wait()) {
         return false;
     }
@@ -455,32 +459,54 @@ static void ch32_report_progress(
  */
 static ch32_result_t ch32_verify_open(
     const ch32_image_source_t* image, ch32_operation_t* operation) {
-    uint8_t expected[2];
-    for (uint32_t offset = 0; offset < image->size; offset += sizeof(expected)) {
-        uint32_t length = image->size - offset;
-        if (length > sizeof(expected)) {
-            length = sizeof(expected);
+    uint8_t expected[64];
+    for (uint32_t offset = 0; offset < image->size;) {
+        uint32_t chunk_length = image->size - offset;
+        if (chunk_length > sizeof(expected)) {
+            chunk_length = sizeof(expected);
         }
-        memset(expected, 0, sizeof(expected));
-        uint32_t target_address = image->load_address + offset;
-        uint32_t aligned_address = target_address & ~3u;
-        uint32_t read_value;
-        if (!ch32_image_read(image, offset, expected, length) ||
-            !ch32_memory_read32(aligned_address, &read_value)) {
-            operation->failed_address = target_address;
+        if (!ch32_image_read(image, offset, expected, chunk_length)) {
+            operation->failed_address = image->load_address + offset;
             return CH32_RESULT_READ_FAILED;
         }
-        operation->actual = (read_value >> (8u * (target_address & 3u))) & 0xffffu;
-        operation->expected = expected[0] |
-                               ((uint32_t)expected[1] << 8);
-        for (uint32_t byte = 0; byte < length; byte++) {
-            if ((uint8_t)(operation->actual >> (8u * byte)) != expected[byte]) {
-                operation->failed_address = target_address + byte;
+
+        for (uint32_t chunk_offset = 0;
+             chunk_offset < chunk_length;
+             chunk_offset += sizeof(uint32_t)) {
+            uint32_t word = 0xffffffffu;
+            uint32_t word_length = chunk_length - chunk_offset;
+            if (word_length > sizeof(word)) {
+                word_length = sizeof(word);
+            }
+            uint8_t* expected_word = &expected[chunk_offset];
+            memcpy(&word, expected_word, word_length);
+
+            uint32_t actual;
+            uint32_t target_address =
+                image->load_address + offset + chunk_offset;
+            if (!ch32_memory_read32(target_address, &actual)) {
+                operation->failed_address = target_address;
+                return CH32_RESULT_READ_FAILED;
+            }
+            operation->expected = word;
+            operation->actual = actual;
+            if ((actual & ((word_length == sizeof(actual))
+                              ? UINT32_MAX
+                              : ((1u << (8u * word_length)) - 1u))) != word) {
+                operation->failed_address = target_address;
+                for (uint32_t byte = 0; byte < word_length; byte++) {
+                    if ((uint8_t)(actual >> (8u * byte)) !=
+                        (uint8_t)(word >> (8u * byte))) {
+                        operation->failed_address += byte;
+                        break;
+                    }
+                }
                 return CH32_RESULT_VERIFY_FAILED;
             }
         }
+        offset += chunk_length;
         ch32_report_progress(
-            operation, CH32_PROGRESS_VERIFY, offset + length, image->size);
+            operation, CH32_PROGRESS_VERIFY, offset, image->size);
     }
     return CH32_RESULT_OK;
 }
@@ -527,7 +553,7 @@ ch32_result_t ch32_erase(const ch32_route_t* route, ch32_operation_t* operation)
     }
     uint32_t erase_size =
         operation->slow_fallback ? CH32_FLASH_ERASE_PAGE : 0x40u;
-    if (!ch32_flash_prepare()) {
+    if (!ch32_flash_prepare(!operation->slow_fallback)) {
         return ch32_finish(true, true, CH32_RESULT_UNLOCK_FAILED);
     }
     for (uint32_t address = CH32_FLASH_BASE;
@@ -552,6 +578,55 @@ ch32_result_t ch32_erase(const ch32_route_t* route, ch32_operation_t* operation)
     return ch32_finish(true, true, CH32_RESULT_OK);
 }
 
+ch32_result_t ch32_dump(
+    const ch32_route_t* route,
+    uint32_t start_address,
+    uint32_t length,
+    void* context,
+    bool (*write)(void* context, const uint8_t* data, uint32_t length),
+    ch32_operation_t* operation) {
+    if ((length == 0) || (start_address < CH32_FLASH_BASE) ||
+        (start_address > CH32_FLASH_BASE + CH32_FLASH_SIZE) ||
+        (length > CH32_FLASH_BASE + CH32_FLASH_SIZE - start_address) ||
+        ((start_address & 3u) != 0) ||
+        !write) {
+        return CH32_RESULT_READ_FAILED;
+    }
+    if (!ch32_open(route, operation)) {
+        return CH32_RESULT_OPEN_FAILED;
+    }
+    if (!ch32_halt()) {
+        return ch32_finish(false, false, CH32_RESULT_HALT_FAILED);
+    }
+
+    uint8_t data[64];
+    uint32_t offset = 0;
+    while (offset < length) {
+        uint32_t chunk_length = length - offset;
+        if (chunk_length > sizeof(data)) {
+            chunk_length = sizeof(data);
+        }
+        uint32_t words = (chunk_length + 3u) / 4u;
+        for (uint32_t i = 0; i < words; i++) {
+            uint32_t value;
+            uint32_t address = start_address + offset + i * sizeof(value);
+            if (!ch32_memory_read32(address, &value)) {
+                operation->failed_address = address;
+                return ch32_finish(true, false, CH32_RESULT_READ_FAILED);
+            }
+            memcpy(&data[i * sizeof(value)], &value, sizeof(value));
+        }
+        if (!write(context, data, chunk_length)) {
+            operation->failed_address = start_address + offset;
+            return ch32_finish(true, false, CH32_RESULT_READ_FAILED);
+        }
+        offset += chunk_length;
+        ch32_report_progress(
+            operation, CH32_PROGRESS_DUMP, offset, length);
+    }
+    return ch32_finish(true, false, CH32_RESULT_OK);
+}
+
 /**
  * @brief Erase, program, verify, reset, and resume target flash.
  * @return Result of the complete operation.
@@ -573,7 +648,7 @@ ch32_result_t ch32_program(
         return ch32_finish(false, false, CH32_RESULT_HALT_FAILED);
     }
     if (operation->slow_fallback) {
-        if (!ch32_flash_prepare()) {
+        if (!ch32_flash_prepare(false)) {
             return ch32_finish(true, true, CH32_RESULT_UNLOCK_FAILED);
         }
         uint32_t slow_first_page =
@@ -621,7 +696,7 @@ ch32_result_t ch32_program(
         }
         return ch32_finish(true, true, ch32_verify_open(image, operation));
     }
-    if (!ch32_flash_prepare()) {
+    if (!ch32_flash_prepare(true)) {
         return ch32_finish(true, true, CH32_RESULT_UNLOCK_FAILED);
     }
 

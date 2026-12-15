@@ -681,6 +681,7 @@ static char const * const en_us[]={
 	[T_HELP_CH32_VERIFY]="verify CH32V003 flash against a bin/hex file",
 	[T_HELP_CH32_PROGRAM]="program CH32V003 flash from a bin/hex file",
 	[T_HELP_CH32_ERASE]="erase the complete CH32V003 flash",
+	[T_HELP_CH32_DUMP]="dump CH32V003 flash to a binary file",
 	[T_HELP_CH32_FILE_FLAG]="binary or Intel HEX image file",
 	[T_HELP_CH32_PIN_FLAG]="BIO pin 0-7 carrying SWIO",
 	[T_HELP_CH32_BASE_FLAG]="load address for raw binary images",

@@ -79,6 +79,12 @@ typedef struct {
     uint32_t progress_bucket;
     /**< Use the proven halfword path instead of 64-byte fast mode. */
     bool slow_fallback;
+    /**< Last RV32 instruction installed in PROGBUF0. */
+    uint32_t progbuf_instruction;
+    /**< Number of 32-bit words available in the program buffer. */
+    uint8_t progbuf_size;
+    /**< Last PROGBUF0 instruction is valid. */
+    bool progbuf_valid;
     /**< Total SWIO register reads for the completed operation. */
     uint32_t swio_reads;
     /**< Total SWIO register writes for the completed operation. */

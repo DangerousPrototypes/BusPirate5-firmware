@@ -48,8 +48,8 @@
 #define CH32_REG_X9 (0x1000u + 9u)
 #define CH32_RV32_EBREAK 0x00100073u
 #define CH32_RV32_LW_X8_0_X9 0x0004A403u
-#define CH32_RV32_ADDI_X9_X9_4 0x00448493u
 #define CH32_RV32_SW_X8_0_X9 0x0084A023u
+#define CH32_RV32_ADDI_X9_X9_4 0x00448493u
 #define CH32_RV32_SH_X8_0_X9 0x00849023u
 
 static bool ch32_image_read(
@@ -588,6 +588,96 @@ static bool ch32_flash_program_fast_page(
 }
 
 /**
+ * @brief Try ABSTRACTAUTO for fast-page data loading with a direct fallback.
+ */
+static bool ch32_flash_program_fast_page_auto(
+    const ch32_image_source_t* image,
+    ch32_operation_t* operation,
+    uint32_t offset,
+    uint32_t page_size) {
+    if (operation->progbuf_size < 3u) {
+        return ch32_flash_program_fast_page(image, operation, offset, page_size);
+    }
+
+    uint8_t data[64];
+    memset(data, 0xff, sizeof(data));
+    if (!ch32_image_read(image, offset, data, page_size)) {
+        return false;
+    }
+    if ((!operation->progbuf_valid ||
+         (operation->progbuf_instruction != CH32_RV32_SW_X8_0_X9)) &&
+        (!ch32_write_dm(DM_PROGBUF0, CH32_RV32_SW_X8_0_X9) ||
+         !ch32_write_dm(DM_PROGBUF1, CH32_RV32_ADDI_X9_X9_4) ||
+         !ch32_write_dm(DM_PROGBUF2, CH32_RV32_EBREAK))) {
+        goto fallback;
+    }
+    operation->progbuf_instruction = CH32_RV32_SW_X8_0_X9;
+    operation->progbuf_valid = true;
+
+    if (!ch32_flash_wait(operation) ||
+        !ch32_flash_set_control(operation, CH32_FLASH_CTLR_PAGE_PG) ||
+        !ch32_flash_set_control(operation, CH32_FLASH_CTLR_BUF_RST) ||
+        !ch32_flash_wait(operation) ||
+        !ch32_register_write(CH32_REG_X9, image->load_address + offset)) {
+        goto fallback;
+    }
+
+    uint32_t first = data[0] | ((uint32_t)data[1] << 8) |
+                     ((uint32_t)data[2] << 16) |
+                     ((uint32_t)data[3] << 24);
+    uint32_t command =
+        CH32_ABSTRACT_ACCESS_REGISTER |
+        CH32_ABSTRACT_POSTEXEC |
+        CH32_ABSTRACT_TRANSFER |
+        CH32_ABSTRACT_WRITE |
+        CH32_REG_X8;
+    if (!ch32_write_dm(DM_DATA0, first) ||
+        !ch32_write_dm(DM_ABSTRACTCS, DM_ABSTRACTCS_CMDERR) ||
+        !ch32_abstract_wait() ||
+        !ch32_write_dm(DM_COMMAND, command) ||
+        !ch32_abstract_wait() ||
+        !ch32_flash_set_control(operation, CH32_FLASH_CTLR_BUF_LOAD) ||
+        !ch32_flash_wait(operation) ||
+        !ch32_write_dm(DM_ABSTRACTAUTO, 1u)) {
+        (void)ch32_write_dm(DM_ABSTRACTAUTO, 0);
+        goto fallback;
+    }
+
+    for (uint32_t index = sizeof(uint32_t);
+         index < sizeof(data);
+         index += sizeof(uint32_t)) {
+        uint32_t value = data[index] |
+                         ((uint32_t)data[index + 1] << 8) |
+                         ((uint32_t)data[index + 2] << 16) |
+                         ((uint32_t)data[index + 3] << 24);
+        if (!ch32_write_dm(DM_DATA0, value) ||
+            !ch32_abstract_wait() ||
+            !ch32_flash_set_control(
+                operation, CH32_FLASH_CTLR_BUF_LOAD) ||
+            !ch32_flash_wait(operation)) {
+            (void)ch32_write_dm(DM_ABSTRACTAUTO, 0);
+            goto fallback;
+        }
+    }
+    if (!ch32_write_dm(DM_ABSTRACTAUTO, 0) ||
+        !ch32_memory_write32(
+            operation, CH32_FLASH_ADDR, image->load_address + offset) ||
+        !ch32_flash_set_control(operation, CH32_FLASH_CTLR_STRT) ||
+        !ch32_flash_wait(operation) ||
+        !ch32_flash_clear_control(operation, CH32_FLASH_CTLR_PAGE_PG)) {
+        (void)ch32_write_dm(DM_ABSTRACTAUTO, 0);
+        return false;
+    }
+    return true;
+
+fallback:
+    (void)ch32_write_dm(DM_ABSTRACTAUTO, 0);
+    (void)ch32_write_dm(DM_ABSTRACTCS, DM_ABSTRACTCS_CMDERR);
+    operation->progbuf_valid = false;
+    return ch32_flash_program_fast_page(image, operation, offset, page_size);
+}
+
+/**
  * @brief Finish a target operation, optionally reset, resume, and detach SWIO.
  */
 static ch32_result_t ch32_finish(
@@ -916,7 +1006,8 @@ ch32_result_t ch32_program(
         if (length > 0x40u) {
             length = 0x40u;
         }
-        if (!ch32_flash_program_fast_page(image, operation, offset, length)) {
+        if (!ch32_flash_program_fast_page_auto(
+                image, operation, offset, length)) {
             operation->failed_address = image->load_address + offset;
             (void)ch32_flash_lock(operation, true);
             return ch32_finish(operation, true, true, CH32_RESULT_PROGRAM_FAILED);

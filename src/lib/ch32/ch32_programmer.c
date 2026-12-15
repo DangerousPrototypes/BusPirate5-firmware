@@ -172,7 +172,7 @@ static bool ch32_memory_write16(
  *
  * The three-word program remains resident for all words in the block.
  */
-static bool ch32_memory_read_block32(
+static bool ch32_memory_read_block32_direct(
     ch32_operation_t* operation,
     uint32_t address,
     uint32_t* values,
@@ -205,6 +205,69 @@ static bool ch32_memory_read_block32(
         }
     }
     return true;
+}
+
+/**
+ * @brief Try ABSTRACTA​UTO block reads, falling back to direct block reads.
+ */
+static bool ch32_memory_read_block32(
+    ch32_operation_t* operation,
+    uint32_t address,
+    uint32_t* values,
+    uint32_t count) {
+    if (!count) {
+        return true;
+    }
+    if ((address & 3u) || (operation->progbuf_size < 3u)) {
+        return false;
+    }
+    bool autoexec_enabled = false;
+    if ((!operation->progbuf_valid ||
+         (operation->progbuf_instruction != UINT32_MAX)) &&
+        (!ch32_write_dm(DM_PROGBUF0, CH32_RV32_LW_X8_0_X9) ||
+         !ch32_write_dm(DM_PROGBUF1, CH32_RV32_ADDI_X9_X9_4) ||
+         !ch32_write_dm(DM_PROGBUF2, CH32_RV32_EBREAK))) {
+        goto fallback;
+    }
+    operation->progbuf_instruction = UINT32_MAX;
+    operation->progbuf_valid = true;
+    if (!ch32_register_write(CH32_REG_X9, address) ||
+        !ch32_abstract_command(
+            CH32_ABSTRACT_ACCESS_REGISTER | CH32_ABSTRACT_POSTEXEC)) {
+        goto fallback;
+    }
+
+    uint32_t command =
+        CH32_ABSTRACT_ACCESS_REGISTER |
+        CH32_ABSTRACT_POSTEXEC |
+        CH32_ABSTRACT_TRANSFER |
+        CH32_REG_X8;
+    if (!ch32_write_dm(DM_ABSTRACTCS, DM_ABSTRACTCS_CMDERR) ||
+        !ch32_abstract_wait() ||
+        !ch32_write_dm(DM_COMMAND, command) ||
+        !ch32_abstract_wait() ||
+        !ch32_write_dm(DM_ABSTRACTAUTO, 1u)) {
+        goto fallback;
+    }
+    autoexec_enabled = true;
+    for (uint32_t index = 0; index < count; index++) {
+        if (!ch32_read_dm(DM_DATA0, &values[index])) {
+            goto fallback;
+        }
+    }
+    if (!ch32_write_dm(DM_ABSTRACTAUTO, 0)) {
+        autoexec_enabled = false;
+        goto fallback;
+    }
+    return true;
+
+fallback:
+    if (autoexec_enabled) {
+        (void)ch32_write_dm(DM_ABSTRACTAUTO, 0);
+    }
+    (void)ch32_write_dm(DM_ABSTRACTCS, DM_ABSTRACTCS_CMDERR);
+    operation->progbuf_valid = false;
+    return ch32_memory_read_block32_direct(operation, address, values, count);
 }
 
 /**

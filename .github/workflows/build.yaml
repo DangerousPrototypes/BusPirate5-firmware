@@ -5,14 +5,23 @@ on:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+    # Adding the label "size report" to a pull request runs the workflow
+    # again, for a new size report.
+    types: [ opened, synchronize, reopened, labeled ]
   workflow_dispatch:
 
 env:
   BUILD_TYPE: Release
   BUILD_TARGET: all
+  # When a pull request gets a size report. false: on every push. true:
+  # only while it has the label "size report", which size_comment.yaml
+  # removes once the report is posted.
+  SIZE_REPORT_ONLY_WITH_LABEL: false
 
 jobs:
   build:
+    # Any other label builds nothing.
+    if: ${{ github.event.action != 'labeled' || github.event.label.name == 'size report' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -22,6 +31,13 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
+
+    # Decides for the three size report steps at the end. It runs before the
+    # build, so no build step can change the setting through GITHUB_ENV.
+    - name: Size report wanted
+      id: wanted
+      if: ${{ github.event_name == 'pull_request' && matrix.os == 'ubuntu-latest' && (env.SIZE_REPORT_ONLY_WITH_LABEL != 'true' || github.event.action == 'labeled' || contains(github.event.pull_request.labels.*.name, 'size report')) }}
+      run: echo "This run makes a size report."
 
     - name: Linux setup
       if: ${{ matrix.os == 'ubuntu-latest' }}
@@ -83,7 +99,7 @@ jobs:
     # ("base/").
     - name: Build the base for the size report
       id: base
-      if: ${{ github.event_name == 'pull_request' && matrix.os == 'ubuntu-latest' }}
+      if: ${{ steps.wanted.outcome == 'success' }}
       continue-on-error: true
       run: |
         base=$(git cat-file -p HEAD | sed -n 's/^parent //p' | head -n 1)
@@ -95,7 +111,7 @@ jobs:
         cmake --build base/build --parallel --target ${{env.BUILD_TARGET}}
 
     - name: Size report
-      if: ${{ github.event_name == 'pull_request' && matrix.os == 'ubuntu-latest' }}
+      if: ${{ steps.wanted.outcome == 'success' }}
       continue-on-error: true
       run: |
         status=0
@@ -113,3 +129,14 @@ jobs:
         } > size_report.md
         tee -a "$GITHUB_STEP_SUMMARY" < size_report.md
         exit "$status"
+
+    # The workflow size_comment.yaml reads it for its comment on the pull request.
+    - name: Save the size report
+      if: ${{ steps.wanted.outcome == 'success' }}
+      continue-on-error: true
+      uses: actions/upload-artifact@v4
+      with:
+        name: size-report-${{ matrix.board }}
+        path: size_report.md
+        retention-days: 7
+        if-no-files-found: ignore

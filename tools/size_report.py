@@ -20,6 +20,10 @@ summary page of the run:
 The two folders hold the .elf files and their .elf.map files. --base-src and
 --pr-src name the source trees of the two builds, so that a symbol keeps the
 same file name in both.
+
+The workflow size_comment.yaml then posts the report on the pull request with
+tools/size_comment.py, which accepts only the lines this script writes: a
+change to those lines needs the same change to its patterns.
 """
 
 import argparse
@@ -108,7 +112,7 @@ def norm_path(path):
 
 
 def source_file(location, roots):
-    """'/abs/src/foo.c:12' -> ('src/foo.c', '12'), relative to a source root."""
+    """Split '/abs/src/foo.c:12' into ('src/foo.c', '12'), relative to a source root."""
     path, sep, line = location.rpartition(":")
     if not sep or not line.isdigit():
         path, line = location, ""

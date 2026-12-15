@@ -48,6 +48,7 @@
 #define CH32_REG_X9 (0x1000u + 9u)
 #define CH32_RV32_EBREAK 0x00100073u
 #define CH32_RV32_LW_X8_0_X9 0x0004A403u
+#define CH32_RV32_ADDI_X9_X9_4 0x00448493u
 #define CH32_RV32_SW_X8_0_X9 0x0084A023u
 #define CH32_RV32_SH_X8_0_X9 0x00849023u
 
@@ -164,6 +165,46 @@ static bool ch32_memory_write16(
     return ch32_register_write(CH32_REG_X9, address) &&
            ch32_register_write(CH32_REG_X8, value) &&
            ch32_memory_program_execute(operation, CH32_RV32_SH_X8_0_X9);
+}
+
+/**
+ * @brief Read a contiguous aligned block while the target increments x9.
+ *
+ * The three-word program remains resident for all words in the block.
+ */
+static bool ch32_memory_read_block32(
+    ch32_operation_t* operation,
+    uint32_t address,
+    uint32_t* values,
+    uint32_t count) {
+    if (!count) {
+        return true;
+    }
+    if ((address & 3u) || (operation->progbuf_size < 3u)) {
+        return false;
+    }
+    if (!operation->progbuf_valid ||
+        (operation->progbuf_instruction != UINT32_MAX)) {
+        if (!ch32_write_dm(DM_PROGBUF0, CH32_RV32_LW_X8_0_X9) ||
+            !ch32_write_dm(DM_PROGBUF1, CH32_RV32_ADDI_X9_X9_4) ||
+            !ch32_write_dm(DM_PROGBUF2, CH32_RV32_EBREAK)) {
+            operation->progbuf_valid = false;
+            return false;
+        }
+        operation->progbuf_instruction = UINT32_MAX;
+        operation->progbuf_valid = true;
+    }
+    if (!ch32_register_write(CH32_REG_X9, address)) {
+        return false;
+    }
+    for (uint32_t index = 0; index < count; index++) {
+        if (!ch32_abstract_command(
+                CH32_ABSTRACT_ACCESS_REGISTER | CH32_ABSTRACT_POSTEXEC) ||
+            !ch32_register_read(CH32_REG_X8, &values[index])) {
+            return false;
+        }
+    }
+    return true;
 }
 
 /**
@@ -548,6 +589,16 @@ static ch32_result_t ch32_verify_open(
             return CH32_RESULT_READ_FAILED;
         }
 
+        uint32_t actual_words[16];
+        uint32_t word_count = (chunk_length + 3u) / 4u;
+        if (!ch32_memory_read_block32(
+                operation,
+                image->load_address + offset,
+                actual_words,
+                word_count)) {
+            operation->failed_address = image->load_address + offset;
+            return CH32_RESULT_READ_FAILED;
+        }
         for (uint32_t chunk_offset = 0;
              chunk_offset < chunk_length;
              chunk_offset += sizeof(uint32_t)) {
@@ -559,13 +610,10 @@ static ch32_result_t ch32_verify_open(
             uint8_t* expected_word = &expected[chunk_offset];
             memcpy(&word, expected_word, word_length);
 
-            uint32_t actual;
+            uint32_t actual =
+                actual_words[chunk_offset / sizeof(uint32_t)];
             uint32_t target_address =
                 image->load_address + offset + chunk_offset;
-            if (!ch32_memory_read32(operation, target_address, &actual)) {
-                operation->failed_address = target_address;
-                return CH32_RESULT_READ_FAILED;
-            }
             operation->expected = word;
             operation->actual = actual;
             if ((actual & ((word_length == sizeof(actual))
@@ -685,14 +733,18 @@ ch32_result_t ch32_dump(
             chunk_length = sizeof(data);
         }
         uint32_t words = (chunk_length + 3u) / 4u;
+        uint32_t values[16];
+        if (!ch32_memory_read_block32(
+                operation, start_address + offset, values, words)) {
+            operation->failed_address = start_address + offset;
+            return ch32_finish(
+                operation, true, false, CH32_RESULT_READ_FAILED);
+        }
         for (uint32_t i = 0; i < words; i++) {
-            uint32_t value;
-            uint32_t address = start_address + offset + i * sizeof(value);
-            if (!ch32_memory_read32(operation, address, &value)) {
-                operation->failed_address = address;
-                return ch32_finish(operation, true, false, CH32_RESULT_READ_FAILED);
-            }
-            memcpy(&data[i * sizeof(value)], &value, sizeof(value));
+            memcpy(
+                &data[i * sizeof(values[i])],
+                &values[i],
+                sizeof(values[i]));
         }
         if (!write(context, data, chunk_length)) {
             operation->failed_address = start_address + offset;

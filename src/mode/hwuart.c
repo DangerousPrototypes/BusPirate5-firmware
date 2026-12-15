@@ -40,6 +40,7 @@
 #include "ui/ui_help.h"
 #include "commands/uart/nmea.h"
 #include "commands/uart/bridge.h"
+#include "commands/uart/tap.h"
 #include "commands/uart/monitor.h"
 #include "commands/uart/glitch.h"
 #include "lib/bp_args/bp_cmd.h"
@@ -74,6 +75,10 @@ const struct _mode_command_struct hwuart_commands[] = {
     },
     {   .func=&uart_bridge_handler,
         .def=&uart_bridge_def,
+        .supress_fala_capture=true
+    },
+    {   .func=&uart_tap_handler,
+        .def=&uart_tap_def,
         .supress_fala_capture=true
     },
     /*{   .func=&uart_monitor_handler, 

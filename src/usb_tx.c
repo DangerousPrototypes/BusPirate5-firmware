@@ -246,6 +246,10 @@ void tx_fifo_write(const char* buf, uint32_t len) {
     }
 }
 
+uint32_t tx_fifo_free(void) {
+    return spsc_queue_free(&tx_fifo);
+}
+
 void tx_fifo_wait_drain(void) {
     BP_ASSERT_CORE0();
     while (!spsc_queue_is_empty(&tx_fifo)) {

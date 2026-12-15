@@ -16,6 +16,7 @@
 #include "lib/ch32/ch32_programmer.h"
 #include "pirate/bio.h"
 #include "ui/ui_help.h"
+#include "ui/ui_progress_indicator.h"
 #include "usb_rx.h"
 
 #include "commands/up/ch32.h"
@@ -40,11 +41,12 @@ static const bp_command_action_t up_firmware_actions[] = {
 
 static const bp_command_opt_t up_firmware_opts[] = {
     { "yes", 'y', BP_ARG_NONE, NULL, T_HELP_UP_CH32_YES_FLAG },
+    { "slow", 's', BP_ARG_NONE, NULL, T_HELP_CH32_SLOW_FLAG },
     { 0 }
 };
 
 static const char* const up_firmware_usage[] = {
-    "up [probe|verify|update|erase] [-y]",
+    "up [probe|verify|update|erase] [-y] [-s]",
     "Probe controller firmware:%s up probe",
     "Verify controller firmware:%s up verify",
     "Update controller firmware:%s up update",
@@ -108,6 +110,50 @@ static bool print_result(ch32_result_t result, const ch32_operation_t* operation
     return false;
 }
 
+typedef struct {
+    ch32_progress_phase_t phase;
+    uint32_t bucket;
+    bool line_open;
+} up_progress_state_t;
+
+/**
+ * @brief Render shared controller erase/program/verify progress.
+ */
+static void up_progress(
+    void* context, ch32_progress_phase_t phase, uint32_t complete, uint32_t total) {
+    up_progress_state_t* state = context;
+    uint32_t bucket = (complete == total)
+                          ? UINT32_MAX
+                          : ((complete * 100u) / total) / 2u;
+    if ((state->phase == phase) && (state->bucket == bucket)) {
+        return;
+    }
+    if (state->phase != phase) {
+        if (state->line_open) {
+            printf("\r\n");
+        }
+        switch (phase) {
+            case CH32_PROGRESS_ERASE:
+                printf("Erase: ");
+                break;
+            case CH32_PROGRESS_PROGRAM:
+                printf("Program: ");
+                break;
+            case CH32_PROGRESS_VERIFY:
+                printf("Verify: ");
+                break;
+        }
+        state->phase = phase;
+        state->line_open = true;
+    }
+    state->bucket = bucket;
+    print_progress(complete, total);
+    if (complete == total) {
+        printf("\r\n");
+        state->line_open = false;
+    }
+}
+
 /**
  * @brief Handle UniProg onboard controller maintenance.
  */
@@ -137,7 +183,14 @@ void up_ch32_handler(struct command_result* res) {
         .load_address = 0x08000000u,
     };
     ch32_operation_t operation = { 0 };
+    up_progress_state_t progress_state = {
+        .phase = (ch32_progress_phase_t)UINT32_MAX,
+        .bucket = UINT32_MAX,
+    };
     ch32_result_t result;
+    operation.progress = up_progress;
+    operation.progress_context = &progress_state;
+    operation.slow_fallback = bp_cmd_find_flag(&up_ch32_def, 's');
 
     switch (action) {
         case UP_FIRMWARE_PROBE:
@@ -173,6 +226,10 @@ void up_ch32_handler(struct command_result* res) {
             return;
     }
 
+    if ((result != CH32_RESULT_OK) && progress_state.line_open) {
+        printf("\r\n");
+        progress_state.line_open = false;
+    }
     if (!print_result(result, &operation)) {
         system_config.error = true;
     }

@@ -662,6 +662,7 @@ static char const * const pl_pl[T_LAST_ITEM_ALWAYS_AT_THE_END]={
     [ T_HELP_CH32_PIN_FLAG             ] = NULL,
     [ T_HELP_CH32_BASE_FLAG            ] = NULL,
     [ T_HELP_CH32_YES_FLAG             ] = NULL,
+    [ T_HELP_CH32_SLOW_FLAG            ] = NULL,
     [ T_HELP_UP_LOGICIC                ] = NULL,
     [ T_HELP_UP_LOGICIC_TEST           ] = NULL,
     [ T_HELP_UP_PIC                    ] = NULL,

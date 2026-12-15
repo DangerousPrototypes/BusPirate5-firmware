@@ -38,6 +38,23 @@ typedef enum {
     CH32_RESULT_RESUME_FAILED,
 } ch32_result_t;
 
+typedef enum {
+    CH32_PROGRESS_ERASE,
+    CH32_PROGRESS_PROGRAM,
+    CH32_PROGRESS_VERIFY,
+} ch32_progress_phase_t;
+
+/**
+ * @brief Receive coarse CH32 operation progress.
+ *
+ * @param context Caller-owned UI context.
+ * @param phase Current operation phase.
+ * @param complete Work units completed.
+ * @param total Total work units.
+ */
+typedef void (*ch32_progress_callback_t)(
+    void* context, ch32_progress_phase_t phase, uint32_t complete, uint32_t total);
+
 typedef struct {
     /**< Operation result. */
     ch32_result_t status;
@@ -51,6 +68,16 @@ typedef struct {
     uint32_t part;
     /**< Debug-module status captured during attach. */
     uint32_t dm_status;
+    /**< Optional progress callback. */
+    ch32_progress_callback_t progress;
+    /**< Caller-owned progress callback context. */
+    void* progress_context;
+    /**< Last progress phase sent to the callback. */
+    ch32_progress_phase_t progress_phase;
+    /**< Last two-percent bucket sent to the callback. */
+    uint32_t progress_bucket;
+    /**< Use the proven halfword path instead of 64-byte fast mode. */
+    bool slow_fallback;
 } ch32_operation_t;
 
 /**

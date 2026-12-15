@@ -685,6 +685,7 @@ static char const * const en_us[]={
 	[T_HELP_CH32_PIN_FLAG]="BIO pin 0-7 carrying SWIO",
 	[T_HELP_CH32_BASE_FLAG]="load address for raw binary images",
 	[T_HELP_CH32_YES_FLAG]="skip destructive-operation confirmation",
+	[T_HELP_CH32_SLOW_FLAG]="use the slower halfword CH32 fallback mode",
 	[T_HELP_UP_LOGICIC]="test 74xx/40xx logic ICs",
 	[T_HELP_UP_LOGICIC_TEST]="test a logic IC, eg: logicic test 7400",
 	[T_HELP_UP_PIC]="Microchip PIC functions",

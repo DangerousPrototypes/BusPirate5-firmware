@@ -17,6 +17,7 @@
 #include "pirate/bio.h"
 #include "pirate/file.h"
 #include "ui/ui_help.h"
+#include "ui/ui_progress_indicator.h"
 
 #include "commands/global/ch32.h"
 
@@ -39,11 +40,12 @@ static const bp_command_opt_t ch32_opts[] = {
     { "pin", 'p', BP_ARG_REQUIRED, "BIO", T_HELP_CH32_PIN_FLAG },
     { "base", 'b', BP_ARG_REQUIRED, "addr", T_HELP_CH32_BASE_FLAG },
     { "yes", 'y', BP_ARG_NONE, NULL, T_HELP_CH32_YES_FLAG },
+    { "slow", 's', BP_ARG_NONE, NULL, T_HELP_CH32_SLOW_FLAG },
     { 0 }
 };
 
 static const char* const ch32_usage[] = {
-    "ch32 [probe|verify|program|erase] [-p <0-7>] [-f <file>] [-b <addr>] [-y]",
+    "ch32 [probe|verify|program|erase] [-p <0-7>] [-f <file>] [-b <addr>] [-y] [-s]",
     "Probe:%s ch32 probe -p 0",
     "Program binary:%s ch32 program -f firmware.bin -p 0",
     "Program Intel HEX:%s ch32 program -f firmware.hex -p 0",
@@ -100,6 +102,50 @@ static void ch32_print_result(const ch32_operation_t* operation, ch32_result_t r
     printf("CH32 operation failed: %s\r\n", ch32_result_string(result));
 }
 
+typedef struct {
+    ch32_progress_phase_t phase;
+    uint32_t bucket;
+    bool line_open;
+} ch32_progress_state_t;
+
+/**
+ * @brief Render shared CH32 erase/program/verify progress.
+ */
+static void ch32_progress(
+    void* context, ch32_progress_phase_t phase, uint32_t complete, uint32_t total) {
+    ch32_progress_state_t* state = context;
+    uint32_t bucket = (complete == total)
+                          ? UINT32_MAX
+                          : ((complete * 100u) / total) / 2u;
+    if ((state->phase == phase) && (state->bucket == bucket)) {
+        return;
+    }
+    if (state->phase != phase) {
+        if (state->line_open) {
+            printf("\r\n");
+        }
+        switch (phase) {
+            case CH32_PROGRESS_ERASE:
+                printf("Erase: ");
+                break;
+            case CH32_PROGRESS_PROGRAM:
+                printf("Program: ");
+                break;
+            case CH32_PROGRESS_VERIFY:
+                printf("Verify: ");
+                break;
+        }
+        state->phase = phase;
+        state->line_open = true;
+    }
+    state->bucket = bucket;
+    print_progress(complete, total);
+    if (complete == total) {
+        printf("\r\n");
+        state->line_open = false;
+    }
+}
+
 /**
  * @brief Handle the global CH32 probe/program/verify/erase command.
  */
@@ -144,9 +190,16 @@ void ch32_handler(struct command_result* res) {
         .direction_pin = bio2bufdirpin[pin],
     };
     ch32_operation_t operation = { 0 };
+    ch32_progress_state_t progress_state = {
+        .phase = (ch32_progress_phase_t)UINT32_MAX,
+        .bucket = UINT32_MAX,
+    };
     ch32_file_image_context_t file_context = { 0 };
     ch32_image_source_t image = { 0 };
     ch32_result_t result = CH32_RESULT_OK;
+    operation.progress = ch32_progress;
+    operation.progress_context = &progress_state;
+    operation.slow_fallback = bp_cmd_find_flag(&ch32_def, 's');
 
     if (file_required && !ch32_file_image_open(&file_context, filename, base, &image)) {
         printf("Unable to load image file %s\r\n", filename);
@@ -189,6 +242,10 @@ void ch32_handler(struct command_result* res) {
             goto cleanup;
     }
 
+    if ((result != CH32_RESULT_OK) && progress_state.line_open) {
+        printf("\r\n");
+        progress_state.line_open = false;
+    }
     ch32_print_result(&operation, result);
     if (result != CH32_RESULT_OK) {
         system_config.error = true;

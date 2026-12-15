@@ -66,6 +66,7 @@ static bool ch32_hex_read_record(
     }
 
     uint32_t segment_base = 0;
+    bool absolute_address = false;
     bool found_eof = false;
     bool result = true;
     *covered = 0;
@@ -121,7 +122,7 @@ static bool ch32_hex_read_record(
         uint32_t address = ((uint32_t)address_high << 8) | address_low;
         switch (record_type) {
             case 0x00:
-                address += segment_base;
+                address += absolute_address ? segment_base : base_address;
                 if (data_length) {
                     if (address < *minimum_address) {
                         *minimum_address = address;
@@ -151,6 +152,7 @@ static bool ch32_hex_read_record(
                     result = false;
                 } else {
                     segment_base = (((uint32_t)record[0] << 8) | record[1]) << 4;
+                    absolute_address = true;
                 }
                 break;
             case 0x03:
@@ -161,6 +163,7 @@ static bool ch32_hex_read_record(
                     result = false;
                 } else {
                     segment_base = (((uint32_t)record[0] << 8) | record[1]) << 16;
+                    absolute_address = true;
                 }
                 break;
             default:
@@ -216,8 +219,8 @@ static bool ch32_file_read(void* context, uint32_t offset, uint8_t* buffer, uint
 /**
  * @brief Open and validate an image from internal storage.
  *
- * Raw binaries use base_address. Intel HEX uses encoded absolute addresses
- * and exposes the smallest contiguous range containing all data records.
+ * Raw binaries always use base_address. Intel HEX uses encoded absolute
+ * addresses when present, otherwise base_address is applied to file offsets.
  */
 bool ch32_file_image_open(
     ch32_file_image_context_t* context,
@@ -234,9 +237,10 @@ bool ch32_file_image_open(
     strncpy(context->filename, filename, sizeof(context->filename));
     context->filename[sizeof(context->filename) - 1] = '\0';
     const char* extension = strrchr(filename, '.');
-    context->intel_hex = extension && ((extension[1] | 0x20) == 'h') &&
+    context->intel_hex = extension && (strlen(extension) == 4) &&
+                         ((extension[1] | 0x20) == 'h') &&
                          ((extension[2] | 0x20) == 'e') &&
-                         ((extension[3] | 0x20) == 'x') && !extension[4];
+                         ((extension[3] | 0x20) == 'x');
     if (context->intel_hex) {
         uint32_t covered;
         uint32_t minimum_address;
@@ -247,14 +251,16 @@ bool ch32_file_image_open(
                 0,
                 &ignored,
                 0,
-                0,
+                base_address,
                 &covered,
                 &minimum_address,
                 &maximum_address) ||
             (minimum_address == UINT32_MAX)) {
             return false;
         }
-        if ((minimum_address < 0x08000000u) || (maximum_address > 0x08004000u)) {
+        if ((minimum_address < 0x08000000u) ||
+            (maximum_address < minimum_address) ||
+            (maximum_address > 0x08004000u)) {
             return false;
         }
         context->base_address = minimum_address;

@@ -6,6 +6,7 @@
 #include "pirate/bio.h"
 #include "swio.h"
 #include "pirate/psu.h"
+#include "pirate/pullup.h"
 #include "system_config.h"
 
 #include "usb_rx.h"
@@ -14,10 +15,13 @@
 #include "lib/picorvd/picoswio.h"
 
 void target_power(int x){
-    if (x)
-        psu_enable(5.0f,0.0f,true, 100);
-    else
+    if (x) {
+        psu_enable(3.3f,0.0f,true, 100);
+        pullup_enable();
+    } else {
+        pullup_disable();
         psu_disable();
+    }
 }
 
 #define PROTOCOL_START     '!'

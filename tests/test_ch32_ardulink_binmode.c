@@ -24,6 +24,8 @@ static uint32_t swio_write_address;
 static uint32_t swio_write_value;
 static uint32_t swio_read_address;
 static unsigned target_power_calls;
+static unsigned pullup_enable_calls;
+static unsigned pullup_disable_calls;
 static float target_power_voltage;
 static bool setup_claimed;
 static bool setup_released;
@@ -61,6 +63,14 @@ static uint32_t psu_enable(float voltage, float current, bool enable, uint32_t t
 
 static void psu_disable(void) {
     target_power_calls++;
+}
+
+static void pullup_enable(void) {
+    pullup_enable_calls++;
+}
+
+static void pullup_disable(void) {
+    pullup_disable_calls++;
 }
 
 static void bio_input(uint8_t bio) {
@@ -109,6 +119,8 @@ static void reset_fixture(void) {
     swio_write_value = 0;
     swio_read_address = 0;
     target_power_calls = 0;
+    pullup_enable_calls = 0;
+    pullup_disable_calls = 0;
     target_power_voltage = 0.0f;
     setup_claimed = false;
     setup_released = false;
@@ -171,6 +183,8 @@ static void test_read_and_power_commands(void) {
     receive((const uint8_t*)"pP", 2);
     service_all();
     assert(target_power_calls == 2);
+    assert(pullup_enable_calls == 1);
+    assert(pullup_disable_calls == 1);
     assert(target_power_voltage == 5.0f);
     assert(tx_data[5] == '+' && tx_data[6] == '+');
 }
@@ -191,6 +205,7 @@ static void test_failures_and_cleanup(void) {
     arduino_ch32v003_cleanup();
     assert(setup_claimed && setup_released);
     assert(target_power_calls == 1);
+    assert(pullup_disable_calls == 1);
 }
 
 static void test_disconnect_restarts_protocol(void) {

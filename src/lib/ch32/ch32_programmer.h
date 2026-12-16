@@ -79,6 +79,28 @@ typedef struct {
     uint32_t progress_bucket;
     /**< Use the proven halfword path instead of 64-byte fast mode. */
     bool slow_fallback;
+    /**< Last RV32 instruction installed in PROGBUF0. */
+    uint32_t progbuf_instruction;
+    /**< Number of 32-bit words available in the program buffer. */
+    uint8_t progbuf_size;
+    /**< Last PROGBUF0 instruction is valid. */
+    bool progbuf_valid;
+    /**< Cached CH32 FLASH_CTLR value. */
+    uint32_t flash_control;
+    /**< Cached CH32 FLASH_CTLR value is valid. */
+    bool flash_control_valid;
+    /**< Saved RISC-V x8 scratch register. */
+    uint32_t saved_x8;
+    /**< Saved RISC-V x9 scratch register. */
+    uint32_t saved_x9;
+    /**< Scratch registers were saved and must be restored. */
+    bool registers_saved;
+    /**< Total SWIO register reads for the completed operation. */
+    uint32_t swio_reads;
+    /**< Total SWIO register writes for the completed operation. */
+    uint32_t swio_writes;
+    /**< Total operation duration in microseconds. */
+    uint32_t elapsed_us;
 } ch32_operation_t;
 
 /**

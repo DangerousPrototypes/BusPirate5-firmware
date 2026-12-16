@@ -14,6 +14,15 @@ typedef struct {
     char filename[13];
     bool intel_hex;
     uint32_t base_address;
+    uint32_t hex_file_offset;
+    uint32_t hex_segment_base;
+    uint32_t hex_record_address;
+    uint32_t hex_record_index;
+    uint16_t hex_record_length;
+    uint8_t hex_record_checksum;
+    bool hex_absolute_address;
+    bool hex_in_record;
+    bool hex_eof;
 } ch32_file_image_context_t;
 
 /**

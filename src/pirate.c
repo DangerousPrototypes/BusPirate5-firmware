@@ -668,6 +668,9 @@ static void core0_infinite_loop(void) {
                 bp_state = BP_SM_COMMAND_PROMPT;
                 break;
             case BP_SM_COMMAND_PROMPT:
+                if (system_config.binmode_lock_terminal) {
+                    break;
+                }
                 {
                     // Build prompt string for linenoise
                     static char prompt_buf[128];

@@ -620,6 +620,8 @@ set(buspirate_common
         binmode/bp3unbrick.c
         binmode/bp3unbrick.h
         binmode/bp3unbrick_bootloader.h
+        binmode/picorvd_gdb.c
+        binmode/picorvd_gdb.h
         pirate/pic24_icsp.c
         pirate/pic24_icsp.h
         lib/arduino-ch32v003-swio/arduino_ch32v003.c

@@ -1011,3 +1011,183 @@ const char* ch32_result_string(ch32_result_t status) {
     }
     return "unknown error";
 }
+
+bool ch32_debug_attach(const ch32_route_t* route, ch32_operation_t* operation) {
+    if (!ch32_open(route, operation)) {
+        return false;
+    }
+    if (!ch32_halt()) {
+        ch32vswio_cleanup();
+        return false;
+    }
+    return true;
+}
+
+bool ch32_debug_detach(ch32_operation_t* operation, bool reset) {
+    bool success = true;
+    if (!reset && operation->registers_saved) {
+        success =
+            ch32_register_write(CH32_REG_X8, operation->saved_x8) &&
+            ch32_register_write(CH32_REG_X9, operation->saved_x9);
+        operation->registers_saved = false;
+    }
+    success =
+        success &&
+        (reset ? ch32_reset_and_resume() : ch32_resume());
+    ch32vswio_cleanup();
+    operation->registers_saved = false;
+    return success;
+}
+
+bool ch32_debug_halt(void) {
+    return ch32_halt();
+}
+
+bool ch32_debug_resume(void) {
+    return ch32_resume();
+}
+
+bool ch32_debug_step(ch32_operation_t* operation) {
+    uint32_t dcsr;
+    if (!ch32_register_read(CSR_DCSR, &dcsr) ||
+        !ch32_register_write(CSR_DCSR, dcsr | CSR_DCSR_STEP)) {
+        operation->status = CH32_RESULT_RESUME_FAILED;
+        return false;
+    }
+    bool success = ch32_resume() && ch32_wait_halted();
+    if (!ch32_register_write(CSR_DCSR, dcsr & ~CSR_DCSR_STEP)) {
+        success = false;
+    }
+    if (!success) {
+        operation->status = CH32_RESULT_RESUME_FAILED;
+    }
+    return success;
+}
+
+bool ch32_debug_reset(void) {
+    return ch32_reset_and_resume();
+}
+
+bool ch32_debug_is_halted(void) {
+    uint32_t status;
+    return ch32_read_dm(DM_DMSTATUS, &status) &&
+           ((status & DM_DMSTATUS_ANYHALTED) != 0);
+}
+
+bool ch32_debug_read_register(uint32_t regno, uint32_t* value) {
+    return ch32_register_read(regno, value);
+}
+
+bool ch32_debug_write_register(uint32_t regno, uint32_t value) {
+    return ch32_register_write(regno, value);
+}
+
+bool ch32_debug_read32(
+    ch32_operation_t* operation, uint32_t address, uint32_t* value) {
+    bool owns_save = !operation->registers_saved;
+    bool saved = operation->registers_saved ||
+                 (owns_save && ch32_save_registers(operation));
+    bool success = saved && ch32_memory_read32(operation, address, value);
+    if (owns_save && operation->registers_saved) {
+        success =
+            ch32_register_write(CH32_REG_X8, operation->saved_x8) &&
+            ch32_register_write(CH32_REG_X9, operation->saved_x9) &&
+            success;
+        operation->registers_saved = false;
+    }
+    return success;
+}
+
+bool ch32_debug_write32(
+    ch32_operation_t* operation, uint32_t address, uint32_t value) {
+    bool owns_save = !operation->registers_saved;
+    bool saved = operation->registers_saved ||
+                 (owns_save && ch32_save_registers(operation));
+    bool success = saved && ch32_memory_write32(operation, address, value);
+    if (owns_save && operation->registers_saved) {
+        success =
+            ch32_register_write(CH32_REG_X8, operation->saved_x8) &&
+            ch32_register_write(CH32_REG_X9, operation->saved_x9) &&
+            success;
+        operation->registers_saved = false;
+    }
+    return success;
+}
+
+bool ch32_debug_flash_begin(ch32_operation_t* operation) {
+    if (!ch32_save_registers(operation)) {
+        return false;
+    }
+    if (!ch32_flash_prepare(operation, true)) {
+        (void)ch32_flash_lock(operation, true);
+        (void)ch32_register_write(CH32_REG_X8, operation->saved_x8);
+        (void)ch32_register_write(CH32_REG_X9, operation->saved_x9);
+        operation->registers_saved = false;
+        return false;
+    }
+    return true;
+}
+
+bool ch32_debug_flash_erase(
+    ch32_operation_t* operation, uint32_t address, uint32_t length) {
+    if ((address & 0x3fu) || (length == 0) ||
+        (address < CH32_FLASH_BASE) ||
+        (address > CH32_FLASH_BASE + CH32_FLASH_SIZE) ||
+        (length > CH32_FLASH_BASE + CH32_FLASH_SIZE - address)) {
+        return false;
+    }
+    for (uint32_t current = address;
+         current < address + length;
+         current += 0x40u) {
+        if (!ch32_flash_erase_fast_page(operation, current)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool ch32_debug_flash_program_page(
+    ch32_operation_t* operation,
+    uint32_t address,
+    const uint8_t* data,
+    uint32_t length) {
+    uint8_t page[0x40u];
+    if ((address & 0x3fu) || !length || (length > sizeof(page)) ||
+        (address < CH32_FLASH_BASE) ||
+        (address > CH32_FLASH_BASE + CH32_FLASH_SIZE - sizeof(page))) {
+        return false;
+    }
+    memset(page, 0xff, sizeof(page));
+    memcpy(page, data, length);
+    if (!ch32_flash_wait(operation) ||
+        !ch32_flash_set_control(operation, CH32_FLASH_CTLR_PAGE_PG) ||
+        !ch32_flash_set_control(operation, CH32_FLASH_CTLR_BUF_RST) ||
+        !ch32_flash_wait(operation)) {
+        return false;
+    }
+    for (uint32_t offset = 0; offset < sizeof(page); offset += 4u) {
+        uint32_t value;
+        memcpy(&value, &page[offset], sizeof(value));
+        if (!ch32_memory_write32(operation, address + offset, value) ||
+            !ch32_flash_set_control(operation, CH32_FLASH_CTLR_BUF_LOAD) ||
+            !ch32_flash_wait(operation)) {
+            return false;
+        }
+    }
+    return ch32_memory_write32(operation, CH32_FLASH_ADDR, address) &&
+           ch32_flash_set_control(operation, CH32_FLASH_CTLR_STRT) &&
+           ch32_flash_wait(operation) &&
+           ch32_flash_clear_control(operation, CH32_FLASH_CTLR_PAGE_PG);
+}
+
+bool ch32_debug_flash_end(ch32_operation_t* operation) {
+    bool success = ch32_flash_lock(operation, true);
+    if (operation->registers_saved) {
+        success =
+            ch32_register_write(CH32_REG_X8, operation->saved_x8) &&
+            ch32_register_write(CH32_REG_X9, operation->saved_x9) &&
+            success;
+        operation->registers_saved = false;
+    }
+    return success;
+}

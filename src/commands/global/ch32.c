@@ -129,16 +129,16 @@ static void ch32_progress(
         }
         switch (phase) {
             case CH32_PROGRESS_ERASE:
-                printf("Erase: ");
+                printf("Erase\r\n");
                 break;
             case CH32_PROGRESS_PROGRAM:
-                printf("Program: ");
+                printf("Program\r\n");
                 break;
             case CH32_PROGRESS_VERIFY:
-                printf("Verify: ");
+                printf("Verify\r\n");
                 break;
             case CH32_PROGRESS_DUMP:
-                printf("Dump: ");
+                printf("Dump\r\n");
                 break;
         }
         state->phase = phase;

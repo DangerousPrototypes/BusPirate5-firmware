@@ -28,7 +28,7 @@ void target_power(int x){
 #define PROTOCOL_WRITE_REG 'w'
 #define PROTOCOL_READ_REG  'r'
 
-const char arduino_ch32v003_name[]="PicoRVD CH32V003 SWIO";
+const char arduino_ch32v003_name[] = "Ardulink CH32 programmer for ch32fun";
 
 enum ch32_binmode_state {
     CH32_BINMODE_IDLE,
@@ -48,7 +48,7 @@ static uint32_t ch32_binmode_value;
 static uint8_t ch32_binmode_value_bytes;
 
 /**
- * @brief Initialize the PicoRVD-compatible binary mode pin and parser state.
+ * @brief Initialize the Ardulink CH32 binary mode pin and parser state.
  */
 void arduino_ch32v003_setup(void) {
     system_bio_update_purpose_and_label(true, BIO0, BP_PIN_MODE, "SWIO");
@@ -58,7 +58,7 @@ void arduino_ch32v003_setup(void) {
 }
 
 /**
- * @brief Release SWIO and target power owned by the PicoRVD binary mode.
+ * @brief Release SWIO and target power owned by the Ardulink binary mode.
  */
 void arduino_ch32v003_cleanup(void) {
     ch32vswio_cleanup();
@@ -68,7 +68,7 @@ void arduino_ch32v003_cleanup(void) {
 }
 
 /**
- * @brief Service the original PicoRVD UART/SWIO byte protocol.
+ * @brief Service the Arduino CH32V003 SWIO/Ardulink byte protocol.
  */
 void arduino_ch32v003(void) {
     if (!tud_cdc_n_connected(1)) {

@@ -153,35 +153,4 @@ ch32_result_t ch32_dump(
  */
 const char* ch32_result_string(ch32_result_t status);
 
-/**
- * @brief Attach to a halted CH32 target for a persistent debug session.
- */
-bool ch32_debug_attach(const ch32_route_t* route, ch32_operation_t* operation);
-
-/**
- * @brief Detach a persistent debug session.
- */
-bool ch32_debug_detach(ch32_operation_t* operation, bool reset);
-
-bool ch32_debug_halt(void);
-bool ch32_debug_resume(void);
-bool ch32_debug_step(ch32_operation_t* operation);
-bool ch32_debug_reset(void);
-bool ch32_debug_is_halted(void);
-bool ch32_debug_read_register(uint32_t regno, uint32_t* value);
-bool ch32_debug_write_register(uint32_t regno, uint32_t value);
-bool ch32_debug_read32(
-    ch32_operation_t* operation, uint32_t address, uint32_t* value);
-bool ch32_debug_write32(
-    ch32_operation_t* operation, uint32_t address, uint32_t value);
-bool ch32_debug_flash_begin(ch32_operation_t* operation);
-bool ch32_debug_flash_erase(
-    ch32_operation_t* operation, uint32_t address, uint32_t length);
-bool ch32_debug_flash_program_page(
-    ch32_operation_t* operation,
-    uint32_t address,
-    const uint8_t* data,
-    uint32_t length);
-bool ch32_debug_flash_end(ch32_operation_t* operation);
-
 #endif

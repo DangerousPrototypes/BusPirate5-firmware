@@ -34,23 +34,6 @@ All the people listed below hold copyrights to code in this project:
 * Copyright (c) 2014-2019 Marco Paland (info@paland.com), PALANDesign Hannover, Germany
 * Copyright (c) 2017,2019 Two Blue Cubes Ltd. All rights reserved.
 * Copyright (c) 2025-2026 Chris van Dongen, SMDprutser
-* Copyright (c) 2024 Aleksey
-* Copyright (c) 2023 aappleby
-
-## MIT
-### Used libraries and upstream sources
-#### [pico-rvd](https://github.com/Apache02/pico-rvd)
-Apache02's PicoRVD GDB server, packet framing, RISC-V debug, run-control, and
-WCH flash routines are adapted from revision
-`868b6de179208a21eee4f50a106747adea6edc60` under
-`src/lib/picorvd/apache02/` and `src/binmode/picorvd_gdb.cpp`. The original
-MIT license is included alongside those files and as
-`docs/third_party_licenses/apache02-pico-rvd.txt`.
-
-#### [picorvd](https://github.com/aappleby/picorvd)
-The original PicoRVD PIO transport, debug concepts, and generated definitions
-are adapted under `src/lib/picorvd/`. The full upstream MIT notice is in
-`docs/third_party_licenses/aappleby-picorvd.txt`.
 
 
 ## LGPL3

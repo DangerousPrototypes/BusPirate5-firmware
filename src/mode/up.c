@@ -51,7 +51,7 @@ const struct _mode_command_struct up_commands[] = {
         .def=&up_logicic_def, 
         .supress_fala_capture=true
     },
-    {   .func=&up_pic_handler, 
+    {   .func=&up_pic_handler,
         .def=&up_pic_def, 
         .supress_fala_capture=true
     },
@@ -83,7 +83,7 @@ const struct _mode_command_struct up_commands[] = {
 
 const uint32_t up_commands_count = count_of(up_commands);
 
-static const char pin_labels[][5] = { "SWIO", "Vpp", "VccH", "VppH", "CLK", "MOSI", "MISO", "CS" };
+static const char pin_labels[][5] = { "SWIO", "RST", "", "CS2", "CLK", "MOSI", "MISO", "CS1" };
 
 // Pre-setup step. Show user menus for any configuration options.
 // The Bus Pirate hardware is not "clean" and reset at this point.
@@ -111,10 +111,10 @@ uint32_t up_setup_exc(void) {
     system_bio_update_purpose_and_label(true, M_UP_VCCH, BP_PIN_MODE, pin_labels[2]);
     system_bio_update_purpose_and_label(true, M_UP_VPPH, BP_PIN_MODE, pin_labels[3]);
     
-    system_bio_update_purpose_and_label(true, M_SPI_CDO, BP_PIN_MODE, pin_labels[5]);
-    system_bio_update_purpose_and_label(true, M_SPI_CS, BP_PIN_MODE, pin_labels[7]);
     system_bio_update_purpose_and_label(true, M_SPI_CLK, BP_PIN_MODE, pin_labels[4]);
+    system_bio_update_purpose_and_label(true, M_SPI_CDO, BP_PIN_MODE, pin_labels[5]);
     system_bio_update_purpose_and_label(true, M_SPI_CDI, BP_PIN_MODE, pin_labels[6]);
+    system_bio_update_purpose_and_label(true, M_SPI_CS,  BP_PIN_MODE, pin_labels[7]);
     
     bio_input(M_UP_VSENSE_VCC);
 
@@ -294,6 +294,127 @@ void up_settings(void) {
 void up_help(void) {
     ui_help_mode_commands(up_commands, up_commands_count);
 }
+
+/// --------------------------------------------------------------------- preflightcheck helpers
+// start the hardware before the command is run
+uint32_t up_starthw(void)
+{
+  uint32_t status;
+  uint32_t vout, isense, vreg, vcch, vpph;
+  uint8_t plankhw, plankfwmaj, plankfwmin;
+  bool fuse;
+  
+    // psu stuff
+    // TODO: make Vout/Imax a question on mode startup
+  psu_init();
+  status=psucmd_enable(5.00, 300, true, 10);
+  
+  psu_measure(&vout, &isense, &vreg, &fuse);  
+  printf("%sVreg output: %s%d.%d%sV%s, Vref/Vout pin: %s%d.%d%sV%s, Current: %s%d.%d%smA%s, Fuse: %s%s\r\n%s",
+    ui_term_color_notice(),
+    ui_term_color_num_float(),
+    ((vreg) / 1000),
+    (((vreg) % 1000) / 100),
+    ui_term_color_reset(),
+    ui_term_color_notice(),
+    ui_term_color_num_float(),
+    ((vout) / 1000),
+    (((vout) % 1000) / 100),
+    ui_term_color_reset(),
+    ui_term_color_notice(),
+    ui_term_color_num_float(),
+    (isense / 1000),
+    ((isense % 1000) / 100),
+    ui_term_color_reset(),
+    ui_term_color_notice(),
+    ui_term_color_reset(),
+    (fuse?"OK":"NOK"),
+    ui_term_color_reset());
+    
+  if(status!=PSU_OK)
+  {
+    switch(status)
+    {
+      case PSU_ERROR_FUSE_TRIPPED:  printf("PSU ERROR: Overcurrent\r\n");
+                                    break;
+      case PSU_ERROR_VOUT_LOW:      printf("PSU ERROR: Undervoltage\r\n");
+                                    break;
+      case PSU_ERROR_BACKFLOW:      printf("PSU ERROR: Backflow\r\n");
+                                    break;
+      default:                      printf("PSU ERROR: unknown error\r\n");
+    }
+    return 1;
+  }
+
+  //when voltage changes, we need to reconfigure the pull-ups
+  #if BP_HW_PULLX
+      pullx_update();
+  #endif
+  
+    // TODO: keep plank in reset if Vio<3v3
+  if(vout<3300)
+  {
+    //TODO: reset==0
+    printf("%sPowerplank is disabled%s\r\n%s",
+      ui_term_color_warning(),
+      ui_term_color_reset(),
+      ui_term_color_reset());
+  }
+  else
+  {
+    // TODO: reset 0>1
+
+      // plank fw check        
+    plankhw=1;
+    plankfwmaj=0;
+    plankfwmin=1;
+
+    printf("%sPowerplank HW: %s%d%s, FW: %s%d.%d%s\r\n%s",
+      ui_term_color_notice(),
+      ui_term_color_reset(),
+      plankhw,
+      ui_term_color_notice(),
+      ui_term_color_reset(),
+      plankfwmaj,
+      plankfwmin,
+      ui_term_color_reset(),
+      ui_term_color_reset());
+
+      // TODO: read voltages from plank
+    vcch= 5500;
+    vpph=21750;
+
+    printf("%sVcch: %s%d.%02d%sV%s, Vpp: %s%d.%02d%sV%s \r\n%s",
+      ui_term_color_notice(),
+      ui_term_color_num_float(),
+      ((vcch) / 1000),
+      (((vcch) % 1000) / 10),
+      ui_term_color_reset(),
+      ui_term_color_notice(),
+      ui_term_color_num_float(),
+      ((vpph) / 1000),
+      (((vpph) % 1000) / 10),
+      ui_term_color_reset(),
+      ui_term_color_notice(),
+      ui_term_color_reset());
+  }
+  
+    // init io expanders
+  up_init();
+  
+  printf("\r\n");
+  
+  return 0;
+}
+
+// stop the hardware after the command is run
+uint32_t up_stophw(void)
+{
+  up_init();
+  // plank reset -> 0
+  psucmd_disable();
+}
+
 
 /// --------------------------------------------------------------------- Hardware helpers
 // setup mcp23s17 chips

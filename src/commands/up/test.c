@@ -70,12 +70,18 @@ void up_test_handler(struct command_result* res)
 
     if(!ui_help_check_vout_vref())
     {
-        return;
+    //    return;
     }
 
     if(!bp_cmd_get_action(&up_test_def, &action)){
         bp_cmd_help_show(&up_test_def);
         return;
+    }
+
+    if(up_starthw())
+    {
+      printf("Failed to bring up the UP\r");
+      return;
     }
 
     switch(action)
@@ -89,8 +95,10 @@ void up_test_handler(struct command_result* res)
       default: //should never get here, should throw help
         printf("No action defined (test, vtest, dram, logic, buffer, eprom)\r\n");
         system_config.error = 1;  
-        return;
+        //return;
     }
+    
+    up_stophw();
     
     up_init();      // to be sure
     up_setvcc(0);  // to be sure

@@ -71,6 +71,9 @@ void up_setvdd(uint8_t voltage);
 void up_setextrapinic1(bool pin);
 void up_setextrapinic2(bool pin);
 
+uint32_t up_starthw(void);
+uint32_t up_stophw(void);
+
 // spi bitbang
 uint32_t up_sendspi (uint32_t otherpins, uint32_t mosi, uint32_t miso, uint32_t clk, uint32_t cs, int numbits, int mode, uint32_t datain);
 uint32_t up_setcs(uint32_t otherpins, uint32_t cs, int mode, int active);
@@ -78,7 +81,6 @@ uint32_t up_setcs(uint32_t otherpins, uint32_t cs, int mode, int active);
 
 // usefull info for the user
 void up_icprint(int pins, int vcc, int gnd, int vpp);
-
 void up_printbin(uint32_t d);
 
 

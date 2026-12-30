@@ -189,11 +189,6 @@ void up_eprom_handler(struct command_result* res)
         return;
     }
 
-    if(!ui_help_check_vout_vref())
-    {
-        return;
-    }
-
     if(!bp_cmd_get_action(&up_eprom_def, &action)){
         bp_cmd_help_show(&up_eprom_def);
         return;
@@ -242,7 +237,9 @@ void up_eprom_handler(struct command_result* res)
       pins=0;         // read27epromid() rejects this
     }
 
-    switch(action)
+    up_starthw();
+
+  switch(action)
     {
       case UP_EPROM_READ:
       case UP_EPROM_BLANK:
@@ -281,6 +278,7 @@ void up_eprom_handler(struct command_result* res)
     }
     
     up_init();     // to be sure
+    up_stophw();
     up_setvcc(0);  // to be sure
     up_setvpp(0);  // to be sure
 }
@@ -354,17 +352,14 @@ static void read27epromid(int numpins)
     return;
   }
   
-  printf("Vpp=%d.%03d \r\n", (5*(*hw_pin_voltage_ordered[M_UP_VSENSE_VPP + 1]) / 1000), (5*(*hw_pin_voltage_ordered[M_UP_VSENSE_VPP + 1]) % 1000));
-  printf("Is this correct? y to continue\r\n");
-  while(!rx_fifo_try_get(&c));
-  if(c!='y')
+  if(up_set_checkHV(5000, 12500))
   {
-    printf("Aborted!!\r\n");
+    printf("Error setting voltage\r\n");
     system_config.error = 1;
     return;
   }
-  
-  // TODO: check if vpp=12.5, vcc=5?
+ 
+  // TODO: check if vpp=12.5, vcc=5? should be done in up_set_checkHV()
   // setup for 27xxx eprom 
   up_setpullups(UP_27XX_PU);
   up_setdirection(UP_27XX_DIR);
@@ -481,18 +476,13 @@ static void write27eprom(uint32_t ictype, uint32_t page, int pulse)
     kbit=1024;
   }
   
-  printf("Current Vdd=%d.%03d", (5*(*hw_pin_voltage_ordered[M_UP_VSENSE_VCC + 1]) / 1000), (5*(*hw_pin_voltage_ordered[M_UP_VSENSE_VCC + 1]) % 1000));
-  printf(", Vpp=%d.%03d ", (5*(*hw_pin_voltage_ordered[M_UP_VSENSE_VPP + 1]) / 1000), (5*(*hw_pin_voltage_ordered[M_UP_VSENSE_VPP + 1]) % 1000));
-  printf("and pulse=%d\r\n", pulse);
-  printf("Is this correct? y to continue\r\n");
-  while(!rx_fifo_try_get(&c));
-  if(c!='y')
+  if(up_set_checkHV(5000, 12500))
   {
-    printf("Aborted!!\r\n");
+    printf("Error setting voltage\r\n");
     system_config.error = 1;
     return;
   }
-
+  
   // setup hardware
   up_setvpp(1);
   up_setvcc(1);

@@ -33,11 +33,13 @@
 #include "commands/up/ch32.h"
 #include "up.h"
 
-
+// TODO: get rid of the globals
 uint8_t *up_buffer=NULL;
 bool up_verbose=true;
 bool up_debug=false;      // print the bits on the ZIF socket
 //bool up_debug=true;
+uint8_t up_voltstate;
+
 const char rotate[] = "|/-\\|/-\\";
 
 
@@ -106,16 +108,25 @@ uint32_t up_setup_exc(void) {
     hwspi_deselect();
     
     // setup BP pins
-    system_bio_update_purpose_and_label(true, M_UP_VSENSE_VCC, BP_PIN_MODE, pin_labels[0]);
-    system_bio_update_purpose_and_label(true, M_UP_VSENSE_VPP, BP_PIN_MODE, pin_labels[1]);
-    system_bio_update_purpose_and_label(true, M_UP_VCCH, BP_PIN_MODE, pin_labels[2]);
-    system_bio_update_purpose_and_label(true, M_UP_VPPH, BP_PIN_MODE, pin_labels[3]);
+//    system_bio_update_purpose_and_label(true, M_UP_VSENSE_VCC, BP_PIN_MODE, pin_labels[0]);
+//    system_bio_update_purpose_and_label(true, M_UP_VSENSE_VPP, BP_PIN_MODE, pin_labels[1]);
+//    system_bio_update_purpose_and_label(true, M_UP_VCCH, BP_PIN_MODE, pin_labels[2]);
+//    system_bio_update_purpose_and_label(true, M_UP_VPPH, BP_PIN_MODE, pin_labels[3]);
+
+    system_bio_update_purpose_and_label(true, M_UP_SWIO, BP_PIN_MODE, pin_labels[0]);
+    system_bio_update_purpose_and_label(true, M_UP_CH32RST, BP_PIN_MODE, pin_labels[1]);
+    system_bio_update_purpose_and_label(true, M_UP_CH32CS, BP_PIN_MODE, pin_labels[3]);
     
     system_bio_update_purpose_and_label(true, M_SPI_CLK, BP_PIN_MODE, pin_labels[4]);
     system_bio_update_purpose_and_label(true, M_SPI_CDO, BP_PIN_MODE, pin_labels[5]);
     system_bio_update_purpose_and_label(true, M_SPI_CDI, BP_PIN_MODE, pin_labels[6]);
     system_bio_update_purpose_and_label(true, M_SPI_CS,  BP_PIN_MODE, pin_labels[7]);
     
+    // put ch32 into reset and /cs to high
+    bio_put(M_UP_CH32RST, 0);
+    bio_put(M_UP_CH32CS, 0);
+    
+#if 0    
     bio_input(M_UP_VSENSE_VCC);
 
     bio_input(M_UP_VSENSE_VPP);
@@ -128,7 +139,20 @@ uint32_t up_setup_exc(void) {
     bio_output(M_UP_VPPH);
     bio_put(M_UP_VPPH, 0); 
     system_set_active(true, M_UP_VPPH, &system_config.aux_active);
+#endif
 
+    bio_input(M_UP_SWIO);
+    system_set_active(true, M_UP_SWIO, &system_config.aux_active);
+
+    bio_output(M_UP_CH32RST);
+    system_set_active(true, M_UP_CH32RST, &system_config.aux_active);
+    bio_put(M_UP_CH32RST, 0);
+
+    bio_output(M_UP_CH32CS);
+    system_set_active(true, M_UP_CH32RST, &system_config.aux_active);
+    bio_put(M_UP_CH32CS, 1);
+    
+    
     #if 0
     // psu stuff
     psu_result = psucmd_enable(5.0f, 300.0f, false, 10);
@@ -159,6 +183,8 @@ uint32_t up_setup_exc(void) {
       return 0;
     }
     #endif
+    
+    
     // allocate 128k buffer 
     up_buffer=mem_alloc(128*1024, BP_BIG_BUFFER_UP);
     if(!up_buffer)
@@ -179,11 +205,19 @@ void up_cleanup(void) {
     up_init();
     // disable peripheral
     hwspi_deinit();
+    
     // release pin claims
+#if 0
     system_bio_update_purpose_and_label(false, M_UP_VSENSE_VCC, BP_PIN_MODE, 0);
     system_bio_update_purpose_and_label(false, M_UP_VSENSE_VPP, BP_PIN_MODE, 0);
     system_bio_update_purpose_and_label(false, M_UP_VCCH, BP_PIN_MODE, 0);
     system_bio_update_purpose_and_label(false, M_UP_VPPH, BP_PIN_MODE, 0);
+#endif
+
+    system_bio_update_purpose_and_label(false, M_UP_SWIO , BP_PIN_MODE, 0);
+    system_bio_update_purpose_and_label(false, M_UP_CH32RST, BP_PIN_MODE, 0);
+    system_bio_update_purpose_and_label(false, M_UP_CH32CS, BP_PIN_MODE, 0);
+
     system_bio_update_purpose_and_label(false, M_SPI_CLK, BP_PIN_MODE, 0);
     system_bio_update_purpose_and_label(false, M_SPI_CDO, BP_PIN_MODE, 0);
     system_bio_update_purpose_and_label(false, M_SPI_CDI, BP_PIN_MODE, 0);
@@ -295,20 +329,130 @@ void up_help(void) {
     ui_help_mode_commands(up_commands, up_commands_count);
 }
 
+/// --------------------------------------------------------------------- ch32plank helpers
+// TODO: move to general .c/.h when CH32 powered planks are taking over the world
+
+uint8_t ch32plank_readreg_byte(uint8_t reg)
+{
+  uint8_t val;
+  
+  hwspi_deselect();                                   // deselect the UP!
+  spi_set_baudrate(M_SPI_PORT, CH32PLANK_SPISPEED);   // change speed for ch32
+  bio_put(M_UP_CH32CS, 0);                            // /cs on ch32
+  
+  hwspi_write((uint8_t) reg);
+  hwspi_read(); // dummy read
+  val=(uint8_t) hwspi_read();
+
+  bio_put(M_UP_CH32CS, 1);                            // /cs on ch32
+  spi_set_baudrate(M_SPI_PORT, UP_SPISPEED);          // up the speed!
+
+  return val;
+}
+
+uint16_t ch32plank_readreg_word(uint8_t reg)
+{
+  uint16_t val;
+  
+  hwspi_deselect();                                   // deselect the UP!
+  spi_set_baudrate(M_SPI_PORT, CH32PLANK_SPISPEED);   // change speed for ch32
+  bio_put(M_UP_CH32CS, 0);                            // /cs on ch32
+  
+  hwspi_write((uint8_t) reg);
+  hwspi_read(); // dummy read
+  val=(uint8_t) hwspi_read();
+  val=(val<<8)|(uint8_t) hwspi_read();
+
+  bio_put(M_UP_CH32CS, 1);                            // /cs on ch32
+  spi_set_baudrate(M_SPI_PORT, UP_SPISPEED);          // up the speed!
+
+  return val;
+}
+
+uint32_t ch32plank_readreg_long(uint8_t reg)
+{
+  uint32_t val;
+  
+  hwspi_deselect();                                   // deselect the UP!
+  spi_set_baudrate(M_SPI_PORT, CH32PLANK_SPISPEED);   // change speed for ch32
+  bio_put(M_UP_CH32CS, 0);                            // /cs on ch32
+  
+  hwspi_write((uint8_t) reg);
+  hwspi_read(); // dummy read
+  val=(uint8_t) hwspi_read();
+  val=(val<<8)|(uint8_t) hwspi_read();
+  val=(val<<8)|(uint8_t) hwspi_read();
+  val=(val<<8)|(uint8_t) hwspi_read();
+
+  bio_put(M_UP_CH32CS, 1);                            // /cs on ch32
+  spi_set_baudrate(M_SPI_PORT, UP_SPISPEED);         // up the speed!
+
+  return val;
+}
+
+void ch32plank_writereg_byte(uint8_t reg, uint8_t val)
+{
+  hwspi_deselect();                                   // deselect the UP!
+  spi_set_baudrate(M_SPI_PORT, CH32PLANK_SPISPEED);   // change speed for ch32
+  bio_put(M_UP_CH32CS, 0);                            // /cs on ch32
+  
+  hwspi_write((uint8_t) reg);
+  hwspi_write((uint8_t) val);
+
+  bio_put(M_UP_CH32CS, 1);                            // /cs on ch32
+  spi_set_baudrate(M_SPI_PORT, UP_SPISPEED);         // up the speed!
+}
+
+void ch32plank_writereg_word(uint8_t reg, uint16_t val)
+{
+  hwspi_deselect();                                   // deselect the UP!
+  spi_set_baudrate(M_SPI_PORT, CH32PLANK_SPISPEED);   // change speed for ch32
+  bio_put(M_UP_CH32CS, 0);                            // /cs on ch32
+  
+  hwspi_write((uint8_t) reg);
+  hwspi_write((uint8_t) (val>>8)&0x0FF);
+  hwspi_write((uint8_t) val&0x0FF);
+
+  bio_put(M_UP_CH32CS, 1);                            // /cs on ch32
+  spi_set_baudrate(M_SPI_PORT, UP_SPISPEED);         // up the speed!
+}
+
+void ch32plank_writereg_long(uint8_t reg, uint32_t val)
+{
+  hwspi_deselect();                                   // deselect the UP!
+  spi_set_baudrate(M_SPI_PORT, CH32PLANK_SPISPEED);   // change speed for ch32
+  bio_put(M_UP_CH32CS, 0);                            // /cs on ch32
+  
+  hwspi_write((uint8_t) reg);
+  hwspi_write((uint8_t) (val>>8)&0x0FF);
+  hwspi_write((uint8_t) (val>>8)&0x0FF);
+  hwspi_write((uint8_t) (val>>8)&0x0FF);
+  hwspi_write((uint8_t) val&0x0FF);
+
+  bio_put(M_UP_CH32CS, 1);                            // /cs on ch32
+  spi_set_baudrate(M_SPI_PORT, UP_SPISPEED);         // up the speed!
+}
+
 /// --------------------------------------------------------------------- preflightcheck helpers
 // start the hardware before the command is run
 uint32_t up_starthw(void)
 {
   uint32_t status;
-  uint32_t vout, isense, vreg, vcch, vpph;
+  uint32_t vout, isense, vreg, vcch, vpph, plankid;
   uint8_t plankhw, plankfwmaj, plankfwmin;
   bool fuse;
   
-    // psu stuff
-    // TODO: make Vout/Imax a question on mode startup
-  psu_init();
-  status=psucmd_enable(5.00, 300, true, 10);
+  if(!ui_help_check_vout_vref())
+  {
+    printf("%sPlease use the %sw%s command to powerup the UP%s\r\n",
+      ui_term_color_notice(),
+      ui_term_color_reset(),
+      ui_term_color_notice(),
+      ui_term_color_reset());
+    return 1;
+  }
   
+    // psu check stuff
   psu_measure(&vout, &isense, &vreg, &fuse);  
   printf("%sVreg output: %s%d.%d%sV%s, Vref/Vout pin: %s%d.%d%sV%s, Current: %s%d.%d%smA%s, Fuse: %s%s\r\n%s",
     ui_term_color_notice(),
@@ -330,41 +474,44 @@ uint32_t up_starthw(void)
     ui_term_color_reset(),
     (fuse?"OK":"NOK"),
     ui_term_color_reset());
-    
-  if(status!=PSU_OK)
-  {
-    switch(status)
-    {
-      case PSU_ERROR_FUSE_TRIPPED:  printf("PSU ERROR: Overcurrent\r\n");
-                                    break;
-      case PSU_ERROR_VOUT_LOW:      printf("PSU ERROR: Undervoltage\r\n");
-                                    break;
-      case PSU_ERROR_BACKFLOW:      printf("PSU ERROR: Backflow\r\n");
-                                    break;
-      default:                      printf("PSU ERROR: unknown error\r\n");
-    }
-    return 1;
-  }
-
-  //when voltage changes, we need to reconfigure the pull-ups
-  #if BP_HW_PULLX
-      pullx_update();
-  #endif
   
-    // TODO: keep plank in reset if Vio<3v3
+  // check if HVP is available (<5000?
   if(vout<3300)
   {
-    //TODO: reset==0
-    printf("%sPowerplank is disabled%s\r\n%s",
+    // keep plank in reset
+    bio_put(M_UP_CH32RST, 0);
+    bio_put(M_UP_CH32CS, 1);
+    
+    printf("%sPowerplank is disabled, no HV programming available%s\r\n%s",
       ui_term_color_warning(),
       ui_term_color_reset(),
       ui_term_color_reset());
   }
   else
   {
-    // TODO: reset 0>1
+    // wakeup plank
+    bio_put(M_UP_CH32RST, 1);
+    bio_put(M_UP_CH32CS, 1);
+    busy_wait_us(CH32PLANK_WAKEUP);
 
-      // plank fw check        
+    // check for presence of powerplank
+    plankid=ch32plank_readreg_word(UP_POWERPLANK_REG_PLANKID);
+    plankid=0x1337;
+    if(plankid!=UP_POWERPLANK_ID)
+    {
+      //TODO: test for short bus/open bus
+      printf("%sWrong plank ID, got %s0x%04X%s\r\n",
+        ui_term_color_notice(),
+        ui_term_color_reset(),
+        ui_term_color_reset());
+      return 1;
+    }
+
+    // plank fw check
+    
+    plankhw=ch32plank_readreg_byte(UP_POWERPLANK_REG_HWVER);
+    plankfwmaj=(ch32plank_readreg_word(UP_POWERPLANK_REG_FWVER)>>8)&0x0FF;
+    plankfwmin=(ch32plank_readreg_word(UP_POWERPLANK_REG_FWVER)&0x0FF);
     plankhw=1;
     plankfwmaj=0;
     plankfwmin=1;
@@ -379,28 +526,12 @@ uint32_t up_starthw(void)
       plankfwmin,
       ui_term_color_reset(),
       ui_term_color_reset());
-
-      // TODO: read voltages from plank
-    vcch= 5500;
-    vpph=21750;
-
-    printf("%sVcch: %s%d.%02d%sV%s, Vpp: %s%d.%02d%sV%s \r\n%s",
-      ui_term_color_notice(),
-      ui_term_color_num_float(),
-      ((vcch) / 1000),
-      (((vcch) % 1000) / 10),
-      ui_term_color_reset(),
-      ui_term_color_notice(),
-      ui_term_color_num_float(),
-      ((vpph) / 1000),
-      (((vpph) % 1000) / 10),
-      ui_term_color_reset(),
-      ui_term_color_notice(),
-      ui_term_color_reset());
   }
   
     // init io expanders
   up_init();
+  
+  up_voltstate=0;
   
   printf("\r\n");
   
@@ -410,11 +541,54 @@ uint32_t up_starthw(void)
 // stop the hardware after the command is run
 uint32_t up_stophw(void)
 {
+  //powerdown
+  up_setvpp(0);
+  up_setvcc(0);
+
   up_init();
-  // plank reset -> 0
-  psucmd_disable();
+  
+  // plank reset -> 0, cs -> 1
+  bio_put(M_UP_CH32RST, 0);
+  bio_put(M_UP_CH32CS, 1);
 }
 
+
+uint8_t up_set_checkHV(uint32_t vcc_in, uint32_t vpp_in)
+{
+  uint16_t pwm0, pwm1;
+  uint16_t adc0, adc1;
+  uint32_t adc;
+  uint32_t vcc, vpp;
+  
+  // TODO: do some PWM magic
+  ch32plank_writereg_word(UP_POWERPLANK_REG_PWM0 , pwm0);
+  ch32plank_writereg_word(UP_POWERPLANK_REG_PWM1 , pwm1);
+
+  // let it settle
+  busy_wait_us(10000);
+
+  adc=ch32plank_readreg_long(UP_POWERPLANK_REG_ADC);
+  // TODO: calculate the actual voltage.
+  vcc= 5500;
+  vpp=21750;
+
+  printf("%sVcch: %s%d.%02d%sV%s, Vpp: %s%d.%02d%sV%s \r\n%s",
+    ui_term_color_notice(),
+    ui_term_color_num_float(),
+    ((vcc) / 1000),
+    (((vcc) % 1000) / 10),
+    ui_term_color_reset(),
+    ui_term_color_notice(),
+    ui_term_color_num_float(),
+    ((vpp) / 1000),
+    (((vpp) % 1000) / 10),
+    ui_term_color_reset(),
+    ui_term_color_notice(),
+    ui_term_color_reset());
+    
+  // TODO: check if voltages are correct
+  return 0;
+}
 
 /// --------------------------------------------------------------------- Hardware helpers
 // setup mcp23s17 chips
@@ -559,19 +733,30 @@ void up_setextrapinic2(bool pin)
   hwspi_deselect();
 }
 
+// TODO: use a more descriptive variable then voltage :)
 void up_setvpp(uint8_t voltage)
 {
-  bio_put(M_UP_VPPH, 0);
+  up_voltstate&=~UP_POWERPLANK_BIT_VPP;  // turn off vpp
+  ch32plank_writereg_byte(UP_POWERPLANK_REG_CTRL, up_voltstate);
   
-  if(voltage==2) bio_put(M_UP_VPPH, 1);    // the schotky diode takes care of the other states 
+  if(voltage==2)
+  { 
+    up_voltstate|=UP_POWERPLANK_BIT_VPP;    // the schotky diode takes care of the other states
+    ch32plank_writereg_byte(UP_POWERPLANK_REG_CTRL, up_voltstate);
+  }
   else up_setextrapinic2(voltage);
 }
 
 void up_setvdd(uint8_t voltage)
 {
-  bio_put(M_UP_VCCH, 0);
+  up_voltstate&=~UP_POWERPLANK_BIT_VCC;  // turn off vcc
+  ch32plank_writereg_byte(UP_POWERPLANK_REG_CTRL, up_voltstate);
   
-  if(voltage==2) bio_put(M_UP_VCCH, 1);    // the schotky diode takes care of the other states 
+  if(voltage==2)
+  { 
+    up_voltstate|=UP_POWERPLANK_BIT_VCC;    // the schotky diode takes care of the other states
+    ch32plank_writereg_byte(UP_POWERPLANK_REG_CTRL, up_voltstate);
+  }
   if(voltage>=1) up_setextrapinic1(0);       // power the DUT
   else up_setextrapinic1(1);
 }

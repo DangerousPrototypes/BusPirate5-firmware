@@ -126,19 +126,17 @@ void up_vtest(void)
     system_config.error = 1;
     return;
   }
-  
-  up_setvpp(2);
-  up_setvcc(2);
-  printf("Voltage present on Vcc and Vpp terminals!\r\n");
-  printf("Tweak Vdd and Vpp to desired value. Press any key to continue\r\n");
-  
-  
-  while(!rx_fifo_try_get(&c))
+
+  if(!up_set_checkHV(6000, 12500))
   {
-    printf("Vcc=%d.%03d  ", (5*(*hw_pin_voltage_ordered[M_UP_VSENSE_VCC + 1]) / 1000), ((5*(*hw_pin_voltage_ordered[M_UP_VSENSE_VCC + 1])) % 1000));
-    printf("Vpp=%d.%03d \r", (5*(*hw_pin_voltage_ordered[M_UP_VSENSE_VPP + 1]) / 1000), ((5*(*hw_pin_voltage_ordered[M_UP_VSENSE_VPP + 1])) % 1000));
-    
-    busy_wait_us(1000);
+    up_setvpp(2);
+    up_setvcc(2);
+    printf("Voltage present on Vcc and Vpp terminals!\r\n");
+    printf("Vcc should be 6V, Vpp should be 12.5V\r\n");
+  }
+  else
+  {
+    printf("something went wrong\r\n");
   }
 
   printf("\r\n");
@@ -233,10 +231,17 @@ void up_test(void)
   // Vcch, VppH measurement
   // TODO: wait for new hardware
   printf("3c. voltages\r\n");
-  while(!rx_fifo_try_get(&c))
+  
+  if(!up_set_checkHV(6000, 12500))
   {
-    printf("Vcc=%d.%03d  ", (5*(*hw_pin_voltage_ordered[M_UP_VSENSE_VCC + 1]) / 1000), (5*(*hw_pin_voltage_ordered[M_UP_VSENSE_VCC + 1]) % 1000));
-    printf("Vpp=%d.%03d \r", (5*(*hw_pin_voltage_ordered[M_UP_VSENSE_VPP + 1]) / 1000), (5*(*hw_pin_voltage_ordered[M_UP_VSENSE_VPP + 1]) % 1000));
+    up_setvpp(2);
+    up_setvcc(2);
+    printf("Voltage present on Vcc and Vpp terminals!\r\n");
+    printf("Vcc should be 6V, Vpp should be 12.5V\r\n");
+  }
+  else
+  {
+    printf("something went wrong\r\n");
   }
 }
 

@@ -212,10 +212,17 @@ void spi_busy_wait_internal(bool enable, const char *file, int line);
 #define M_LED_SCL BIO1 // only used on APA102
 
 // universal programmer settings
+#if 0
 #define M_UP_VSENSE_VCC  BIO0
 #define M_UP_VSENSE_VPP  BIO1
 #define M_UP_VCCH        BIO2
 #define M_UP_VPPH        BIO3
+#endif
+/// new upplank
+#define M_UP_SWIO        BIO0
+#define M_UP_CH32RST     BIO1
+#define M_UP_CH32CS      BIO3
+
 
 typedef struct {
     bool debug;                 // Debug flag for BPIO
